@@ -70,6 +70,7 @@ Date: 2026-12-10
 ```
 - **Title** defaults to the file name ("lantern-alley" → "Lantern alley").
 - **Date** defaults to the day the image was first committed. Within an album, newest pieces come first.
+- **Scale** controls the 1× cleanup described under "Exporting art". `Scale: 1` publishes the image exactly as uploaded. `Scale: 4` says each art pixel is 4 file pixels wide, for when detection misses it.
 
 A long description can continue onto the next lines. A file with no `Key:` lines at all is read as title on the first line, description on the rest.
 
@@ -82,11 +83,32 @@ Links come from folder and file names, so renaming a file changes its link. If t
 
 ## Exporting art
 
-- **Use PNG** (GIF and WebP also work). JPEG smears pixel edges. JPEGs are shown, but the build warns about them.
-- **Export at 1× scale**, one image pixel per art pixel. The viewer does the scaling. An 8× upscaled export has 64 times the pixels, loads slower, and makes the pixel grid wrong.
+- **Use PNG** for RGB art (GIF and WebP also work). JPEG smears pixel edges. JPEGs are shown, but the build warns about them.
+- **Use TIFF for CMYK art** to keep the original CMYK numbers. See "CMYK art (TIFF)" below.
+- **Export at 1× scale if you can**, one image pixel per art pixel, and the viewer does the scaling. Look for an export setting like *Scale 100%*, *1×* or *Actual size*. Avoid settings that resize by DPI (for example 300 DPI on a 72 DPI canvas). Those enlarge the art by an awkward 4.17× and blur the edges.
+- **If art arrives upscaled anyway, the build fixes it.** It detects when each art pixel is drawn as a block of file pixels, either a clean block like 4×4 or a blurred, fractional one like 4.17, and publishes a rebuilt 1× copy. Your original in the repo is never changed. The Actions log lists each image it rebuilt and the scale it found. Clean integer upscales come back pixel-perfect. Blurred ones come back very close, but exporting at 1× is still best. If a piece comes out wrong, add `Scale: 1` to its `.txt` to turn the cleanup off.
 - Images up to about 8,000 px on a side work well. The build rejects files over 50 MB, and GitHub blocks anything over 100 MB.
 - For big pieces, add a smaller copy named `<name>-thumb.png` (like `lantern-alley-thumb.png`). The gallery uses it for the card, and it isn't shown as a separate piece.
 - Stick to letters, numbers and hyphens in file and folder names. They become links.
+
+## CMYK art (TIFF)
+
+Upload a CMYK TIFF like any other image. The build:
+
+1. Converts it to RGB for screens using the TIFF's embedded color profile, the same way Photoshop and Illustrator display it, and publishes it as a PNG.
+2. Keeps every pixel's original CMYK value. In the viewer, the pixel inspector shows that exact CMYK, followed by the HEX, RGB and HSB it converts to on screen.
+
+Your TIFF in the repo is never changed. Album cards mark these pieces "CMYK".
+
+**Illustrator export settings** (File → Export → Export As → TIFF):
+
+- **Color Model:** CMYK
+- **Resolution:** 72 ppi, for one file pixel per art pixel
+- **Anti-aliasing:** None
+- **Compression:** LZW
+- **Embed ICC Profile:** on. Without it, the CMYK numbers are still exact, but screen colors are approximate and the build warns.
+
+CMYK values are shown as whole percentages. TIFF stores ink in 256 steps, so 50% can come back as 49.8% and display as 50.
 
 ## What the build checks
 
@@ -115,6 +137,7 @@ Every commit is checked, and the reason shows in the Actions tab:
 ## Previewing locally
 
 ```
+pip install pillow numpy   # once, for the 1× cleanup
 python3 .github/scripts/build_gallery.py --out _site
 python3 -m http.server -d _site
 ```
@@ -130,4 +153,9 @@ Then open http://localhost:8000. Run the script without `--out` to only check fo
 | Fit / actual size | Fit, 1:1 buttons | Fit, 1:1 buttons | `0` / `1` |
 | Pixel grid | # button | # button | `G` |
 | Previous / next piece | ‹ › buttons | ‹ › buttons | `[` / `]` |
+| Read a pixel's color | Hover | Tap | |
+| Pin a pixel | Click (again to unpin) | Tap | `Esc` unpins |
+| Copy a value | Click HEX / RGB / HSB / CMYK | Tap the value | |
 | Back to album | ← button | ← button | `Esc` |
+
+The pixel inspector shows each pixel's position and its color as HEX, RGB, HSB and CMYK, plus alpha for see-through pixels. For CMYK TIFFs, CMYK is the original value from the file. For other images it's a simple conversion without a print profile, so it's marked ≈ and can differ from Photoshop's numbers.
