@@ -25,6 +25,13 @@ jobs:
         with:
           fetch-depth: 0 # full history, so each image's "date added" is right
 
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install image tools
+        run: pip install pillow numpy
+
       - name: Check art and build site
         run: python3 .github/scripts/build_gallery.py --out _site
 

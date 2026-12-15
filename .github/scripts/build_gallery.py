@@ -10,10 +10,17 @@ The script scans those folders, writes gallery.json, and copies the site
 into an output folder that GitHub Pages serves. It also catches common
 upload mistakes and explains them in plain English.
 
+Art exported larger than 1x (each art pixel drawn as a 4x4 or 4.17x4.17 block
+of file pixels) is detected and rebuilt at 1x, so the viewer's zoom, grid and
+pixel readout match the real art pixels. This needs Pillow and NumPy
+(pip install pillow numpy); without them, images are published as uploaded.
+Add "Scale: 1" to an image's .txt to skip this, or "Scale: 4" to set it.
+
   python3 .github/scripts/build_gallery.py            # check only
   python3 .github/scripts/build_gallery.py --out _site # check and build
 """
 import argparse
+import math
 import json
 import os
 import re
@@ -27,12 +34,21 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 ART = ROOT / "art"
 IMAGE_EXT = {".png", ".gif", ".webp"}
+TIFF_EXT = {".tif", ".tiff"}  # converted to PNG at build; CMYK values kept for the inspector
 BLURRY_EXT = {".jpg", ".jpeg"}
 WARN_MB, MAX_MB = 25, 50
-KEYS = {"title", "description", "cover", "order", "artist", "date"}
+KEYS = {"title", "description", "cover", "order", "artist", "date", "scale"}
 IN_ACTIONS = "GITHUB_ACTIONS" in os.environ
 
 warnings, errors = [], []
+
+try:
+    import io
+    import numpy as np
+    from PIL import Image, ImageCms
+    HAVE_PIL = True
+except ImportError:
+    HAVE_PIL = False
 
 
 def warn(msg):
@@ -138,10 +154,13 @@ def scan_album(folder, album_id):
         ext = f.suffix.lower()
         if ext == ".txt" or f.stem.lower().endswith("-thumb"):
             continue
+        if ext in TIFF_EXT and not HAVE_PIL:
+            warn(f'"{frel}" is a TIFF, which needs Pillow to convert (pip install pillow numpy). Skipped.')
+            continue
         if ext in BLURRY_EXT:
             warn(f'"{frel}" is a JPEG, which blurs pixel edges. It was included, but PNG keeps pixels sharp.')
-        elif ext not in IMAGE_EXT:
-            warn(f'"{frel}" isn\'t an image the site shows (.png, .gif, .webp), so it was skipped.')
+        elif ext not in IMAGE_EXT | TIFF_EXT:
+            warn(f'"{frel}" isn\'t an image the site shows (.png, .gif, .webp, .tif), so it was skipped.')
             continue
         mb = f.stat().st_size / 1_048_576
         if mb > MAX_MB:
@@ -169,6 +188,8 @@ def scan_album(folder, album_id):
         for k in ("description", "artist"):
             if meta.get(k):
                 piece[k] = meta[k]
+        if meta.get("scale"):
+            piece["_scale"] = meta["scale"]
         thumb = next((t for t in folder.glob(f"{f.stem}-thumb.*") if t.suffix.lower() in IMAGE_EXT | BLURRY_EXT), None)
         if thumb:
             piece["thumb"] = thumb.relative_to(ROOT).as_posix()
@@ -208,6 +229,144 @@ def scan_album(folder, album_id):
         except ValueError:
             warn(f'Order "{info["order"]}" in {rel}/album.txt should be a number, like 1 or 2. Ignored.')
     return album
+
+
+# ---------- pixel-scale cleanup ----------
+
+def _exact_grid(a, axis):
+    """Exact block size along one axis, for clean integer upscales (or 0)."""
+    if axis == 1:
+        diff = np.any(a[:, 1:] != a[:, :-1], axis=2).any(axis=0)
+    else:
+        diff = np.any(a[1:] != a[:-1], axis=2).any(axis=1)
+    pos = np.nonzero(diff)[0] + 1  # boundary sits before index pos
+    if len(pos) < 2:
+        return 0, 0
+    k = 0
+    for v in np.unique(pos - pos[0]):
+        k = math.gcd(k, int(v))
+    return k, int(pos[0] % k) if k else 0
+
+
+def _comb(profile, periods):
+    x = np.arange(len(profile))
+    total = profile.sum() or 1.0
+    best = (0.0, 0.0, 0.0)
+    for per in periods:
+        z = (profile * np.exp(2j * np.pi * x / per)).sum()
+        s = abs(z) / total
+        if s > best[0]:
+            best = (s, per, float(np.angle(z)))
+    return best
+
+
+def _fuzzy_grid(a, axis, forced=None):
+    """Block size and phase for blurred or fractional upscales (e.g. 4.17x)."""
+    d = np.abs(np.diff(a.astype(np.int16), axis=axis)).sum(axis=2).astype(np.float64)
+    profile = d.sum(axis=0) if axis == 1 else d.sum(axis=1)
+    if forced:
+        return _comb(profile, [forced])
+    s, per, ang = _comb(profile, np.arange(2.5, 24.0, 0.02))
+    return _comb(profile, np.arange(per - 0.03, per + 0.03, 0.001))
+
+
+def _centres(n, per, ang):
+    first = (ang * per / (2 * math.pi)) % per + 1  # first boundary
+    c = first - per / 2
+    while c < -0.01:
+        c += per
+    while c - per >= 0:
+        c -= per
+    return np.arange(c, n, per)
+
+
+def detect_grid(a, override, label):
+    """Find how art pixels map to file pixels. Returns (sample, scale) or None.
+
+    sample(arr) takes any array with the same height and width (RGBA, CMYK,
+    palette indices) and returns it at 1x, so every layer stays aligned.
+    """
+    h, w = a.shape[:2]
+    forced = None
+    if override:
+        o = override.strip().lower().rstrip("x")
+        if o in {"1", "off", "no", "none"}:
+            return None
+        try:
+            forced = float(o)
+        except ValueError:
+            warn(f'"Scale: {override}" for {label} should be a number like 4. Ignored.')
+        if forced is not None and forced < 1.5:
+            return None
+
+    if not forced:
+        kx, ox = _exact_grid(a, 1)
+        ky, oy = _exact_grid(a, 0)
+        if kx >= 2 and ky >= 2:
+            xs = np.array(sorted({0, *range(ox, w, kx)}))
+            ys = np.array(sorted({0, *range(oy, h, ky)}))
+            return (lambda arr: arr[ys][:, xs]), (kx + ky) / 2
+
+    sx, px, ax = _fuzzy_grid(a, 1, forced)
+    sy, py, ay = _fuzzy_grid(a, 0, forced)
+    if not forced and (sx < 0.5 or sy < 0.5 or abs(px - py) > 0.05 * max(px, py)):
+        return None
+    cx, cy = _centres(w, px, ax), _centres(h, py, ay)
+    rx, ry = int(px * 0.2), int(py * 0.2)
+    offsets = [(dy, dx) for dy in sorted({-ry, 0, ry}) for dx in sorted({-rx, 0, rx})]
+
+    def sample(arr):
+        # median of a small patch around each block centre skips blurred edges
+        stack = []
+        for dy, dx in offsets:
+            ix = np.clip(np.round(cx + dx).astype(int), 0, w - 1)
+            iy = np.clip(np.round(cy + dy).astype(int), 0, h - 1)
+            stack.append(arr[iy][:, ix])
+        return np.median(np.stack(stack), axis=0).astype(arr.dtype)
+
+    return sample, (px + py) / 2
+
+
+def load_art(path):
+    """Open an image. Returns (RGBA array for display, CMYK array or None, note)."""
+    im = Image.open(path)
+    label = path.relative_to(ROOT).as_posix()
+    if im.mode != "CMYK":
+        return np.asarray(im.convert("RGBA")), None, None
+    cmyk = np.asarray(im)
+    icc = im.info.get("icc_profile")
+    if icc:
+        try:
+            src = ImageCms.ImageCmsProfile(io.BytesIO(icc))
+            dst = ImageCms.createProfile("sRGB")
+            flags = ImageCms.Flags.BLACKPOINTCOMPENSATION if hasattr(ImageCms, "Flags") else 0
+            rgb = ImageCms.profileToProfile(im, src, dst, renderingIntent=ImageCms.Intent.RELATIVE_COLORIMETRIC,
+                                            outputMode="RGB", flags=flags)
+            return np.asarray(rgb.convert("RGBA")), cmyk, "profile"
+        except Exception as e:
+            warn(f'Couldn\'t use the color profile in "{label}" ({e}). Screen colors are approximate.')
+    else:
+        warn(f'"{label}" has no embedded color profile, so its screen colors are approximate. '
+             'In Illustrator\'s TIFF options, check "Embed ICC Profile".')
+    return np.asarray(im.convert("RGB").convert("RGBA")), cmyk, "approx"
+
+
+def cmyk_table(cmyk, rgba):
+    """Palette of the original CMYK values, plus a run-length index of every pixel."""
+    h, w = cmyk.shape[:2]
+    flat = cmyk.reshape(-1, 4)
+    pal, inv = np.unique(flat, axis=0, return_inverse=True)
+    inv = inv.reshape(-1)
+    rgb_flat = rgba.reshape(-1, 4)
+    first = np.zeros(len(pal), dtype=np.int64)
+    first[inv[::-1]] = np.arange(len(inv))[::-1]
+    palette = [{"cmyk": [round(int(v) / 255 * 100, 1) for v in pal[i]],
+                "rgb": [int(v) for v in rgb_flat[first[i]][:3]]} for i in range(len(pal))]
+    change = np.flatnonzero(np.diff(inv)) + 1
+    starts = np.concatenate(([0], change))
+    lengths = np.diff(np.concatenate((starts, [len(inv)])))
+    runs = np.stack((inv[starts], lengths), axis=1).reshape(-1).tolist()
+    return {"width": w, "height": h, "palette": palette, "runs": runs}
 
 
 def build():
@@ -257,6 +416,7 @@ def main():
         sys.exit(1)
 
     count = sum(len(a["art"]) for a in data["albums"])
+    len_before = len(warnings)
     if args.out:
         out = (ROOT / args.out).resolve()
         if out == ROOT or ROOT not in out.parents:
@@ -265,16 +425,62 @@ def main():
         out.mkdir(parents=True)
         shutil.copy2(ROOT / "index.html", out / "index.html")
         (out / ".nojekyll").touch()
+        if not HAVE_PIL:
+            warn("Pillow and NumPy aren't installed, so upscaled art is published as uploaded. Run: pip install pillow numpy")
         for album in data["albums"]:
+            renamed = {}
             for p in album["art"]:
-                for key in ("file", "thumb"):
-                    if p.get(key):
-                        dest = out / p[key]
-                        dest.parent.mkdir(parents=True, exist_ok=True)
-                        shutil.copy2(ROOT / p[key], dest)
+                override = p.pop("_scale", None)
+                if p.get("thumb"):
+                    dest = out / p["thumb"]
+                    dest.parent.mkdir(parents=True, exist_ok=True)
+                    shutil.copy2(ROOT / p["thumb"], dest)
+                src = ROOT / p["file"]
+                is_tiff = src.suffix.lower() in TIFF_EXT
+                done = False
+                if HAVE_PIL:
+                    try:
+                        rgba, cmyk, note = load_art(src)
+                        grid = detect_grid(rgba, override, p["file"])
+                        if grid:
+                            sample, scale = grid
+                            rgba = sample(rgba)
+                            cmyk = sample(cmyk) if cmyk is not None else None
+                        if grid or is_tiff or cmyk is not None:
+                            new = Path(p["file"]).with_suffix(".png").as_posix()
+                            dest = out / new
+                            dest.parent.mkdir(parents=True, exist_ok=True)
+                            Image.fromarray(np.ascontiguousarray(rgba), "RGBA").save(dest)
+                            renamed[p["file"]] = new
+                            p["source"] = "CMYK" if cmyk is not None else src.suffix.lstrip(".").upper()
+                            if grid:
+                                p["scale"] = round(scale, 2)
+                                print(f'Rebuilt "{p["file"]}" at 1x: each art pixel was {scale:.2f} file pixels, now {rgba.shape[1]}x{rgba.shape[0]}.')
+                            if cmyk is not None:
+                                cmyk_path = Path(p["file"]).with_suffix(".cmyk.json").as_posix()
+                                table = cmyk_table(cmyk, rgba)
+                                (out / cmyk_path).write_text(json.dumps(table, separators=(",", ":")), encoding="utf-8")
+                                p["cmyk"] = cmyk_path
+                                if note == "approx":
+                                    p["cmykApprox"] = True
+                                print(f'Converted "{p["file"]}" from CMYK: {len(table["palette"])} color(s) kept for the inspector.')
+                            p["file"], p["width"], p["height"] = new, int(rgba.shape[1]), int(rgba.shape[0])
+                            done = True
+                    except Exception as e:  # a bad image should never stop the site
+                        warn(f'Couldn\'t process "{p["file"]}" ({e}). Published as uploaded.')
+                if not done:
+                    dest = out / p["file"]
+                    dest.parent.mkdir(parents=True, exist_ok=True)
+                    shutil.copy2(src, dest)
+            album["cover"] = renamed.get(album["cover"], album["cover"])
+        for w in warnings[len_before:]:
+            print(f"::warning::{w}" if IN_ACTIONS else f"WARNING: {w}")
         (out / "gallery.json").write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
         print(f"Built {len(data['albums'])} album(s), {count} piece(s) into {out.relative_to(ROOT)}/")
     else:
+        for album in data["albums"]:
+            for p in album["art"]:
+                p.pop("_scale", None)
         print(f"OK: {len(data['albums'])} album(s), {count} piece(s).")
 
 
