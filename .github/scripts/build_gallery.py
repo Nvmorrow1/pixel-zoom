@@ -395,7 +395,22 @@ def build():
 
     if not albums:
         warn("No albums with images yet. Add a folder inside art/ and put PNGs in it.")
+    version = ""
+    vfile = ROOT / "VERSION"
+    if vfile.is_file():
+        version = vfile.read_text(encoding="utf-8").strip()
+        if not re.fullmatch(r"\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?", version):
+            warn(f'VERSION should look like 1.4.0, but it says "{version}".')
+    build_id = os.environ.get("GITHUB_SHA", "")[:7]
+    if not build_id:
+        try:
+            build_id = subprocess.run(["git", "rev-parse", "--short=7", "HEAD"], cwd=ROOT,
+                                      capture_output=True, text=True, timeout=10).stdout.strip()
+        except (OSError, subprocess.SubprocessError):
+            build_id = ""
     return {
+        "version": version,
+        "build": build_id,
         "title": site.get("title") or "Pixel art",
         "description": site.get("description", ""),
         "albums": albums,
