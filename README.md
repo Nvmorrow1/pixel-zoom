@@ -160,6 +160,6 @@ Then open http://localhost:8000. Run the script without `--out` to only check fo
 | Copy a value | Click HEX / RGB / HSB / CMYK | Tap the value | |
 | Back to album | ← button | ← button | `Esc` |
 
-The ⚙ settings panel turns **momentum panning** on or off (with Short, Medium or Long glide), shows or hides **pixel info**, and toggles the **pixel grid**. Settings are saved in each visitor's browser. Momentum applies to dragging only; trackpad zoom keeps the device's own momentum. With the system "reduce motion" setting on, panning never glides.
+The ⚙ settings panel turns **momentum panning** on or off (with Short, Medium, Long or Endless glide; Endless keeps going until an edge or a touch), shows or hides **pixel info**, and toggles the **pixel grid**. Settings are saved in each visitor's browser. Momentum applies to dragging only; trackpad zoom keeps the device's own momentum. With the system "reduce motion" setting on, panning never glides.
 
 The pixel inspector shows each pixel's position and its color as HEX, RGB, HSB and CMYK, plus alpha for see-through pixels. For CMYK TIFFs, CMYK is the original value from the file. For other images it's a simple conversion without a print profile, so it's marked ≈ and can differ from Photoshop's numbers.
