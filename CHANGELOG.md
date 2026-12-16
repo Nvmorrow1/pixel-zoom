@@ -8,6 +8,11 @@ Versions follow [semantic versioning](https://semver.org): **MAJOR.MINOR.PATCH**
 
 The current version is in `VERSION` and shows at the bottom of the viewer's ⚙ settings panel.
 
+## 1.6.0 (2026-12-16)
+- Sound (experimental): light and sound are locked together. Highlights are timed from the audio clock, so each flash appears in the frame its note is heard.
+- A soft scan glow glides smoothly across the view with the music box, lighting every colored pixel it passes.
+- Sounding shapes give a sharp white-hot flash that falls off in about a tenth of a second, with a faint glow along the shape while the note rings.
+
 ## 1.5.1 (2026-12-16)
 - Sound: the music box and hums now re-check the view on every tick, so they follow any pan, glide or zoom, including momentum, without needing another touch.
 - Safari trackpad pinch (iPad and Mac) now zooms the art itself, with a short zoom glide after release, instead of zooming the whole page.
