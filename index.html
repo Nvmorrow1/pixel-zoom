@@ -469,10 +469,10 @@ function fling(){
   const sp=Math.hypot(vx,vy);if(sp<.15)return;
   const MAX=6;if(sp>MAX){vx*=MAX/sp;vy*=MAX/sp}
   const endless=settings.glide==='endless';
-  const tau=endless?GLIDE.medium:(GLIDE[settings.glide]??GLIDE.medium);
-  // Endless: ease down from the flick to a slow drift (4% of the flick speed,
-  // at most 50 px a second) and keep drifting until an edge or a touch.
-  const r=endless?Math.min(.04,.05/Math.hypot(vx,vy)):0;let cx=vx*r,cy=vy*r,prev=now;
+  const tau=endless?GLIDE.long:(GLIDE[settings.glide]??GLIDE.medium);
+  // Endless: ease down from the flick like Long, to a slow drift (8% of the
+  // flick speed, at most 100 px a second) that lasts until an edge or a touch.
+  const r=endless?Math.min(.08,.1/Math.hypot(vx,vy)):0;let cx=vx*r,cy=vy*r,prev=now;
   const step=t=>{
     const d=Math.min(48,t-prev);prev=t;
     const k=Math.exp(-d/tau),nx=cx+(vx-cx)*k,ny=cy+(vy-cy)*k;

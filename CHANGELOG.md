@@ -8,6 +8,9 @@ Versions follow [semantic versioning](https://semver.org): **MAJOR.MINOR.PATCH**
 
 The current version is in `VERSION` and shows at the bottom of the viewer's ⚙ settings panel.
 
+## 1.4.1 (2026-12-15)
+- Endless glide carries further before settling (Long's slowdown) and drifts about twice as fast (8% of the flick speed, up to 100 px a second).
+
 ## 1.4.0 (2026-12-15)
 - The settings panel shows the site version and the build it came from.
 - Added `VERSION` and this changelog.
