@@ -8,6 +8,10 @@ Versions follow [semantic versioning](https://semver.org): **MAJOR.MINOR.PATCH**
 
 The current version is in `VERSION` and shows at the bottom of the viewer's ⚙ settings panel.
 
+## 1.5.0 (2026-12-16)
+- New **Experimental** section in the settings panel. Experimental features are off by default.
+- Experimental **Sound**: hear the art. Solid colors hum, detailed areas plink, and zoom moves the undertone through in-tune steps. In Music box mode the view is read like a score, and each sounding shape's pixels light up. Turning it on adds a ♪ button to play and stop. Mode, mood, tempo, volume and an optional pulse live in settings.
+
 ## 1.4.1 (2026-12-15)
 - Endless glide carries further before settling (Long's slowdown) and drifts about twice as fast (8% of the flick speed, up to 100 px a second).
 

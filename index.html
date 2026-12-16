@@ -116,6 +116,28 @@ main.wrap{padding-top:8px}
 /* settings panel */
 .sets{position:absolute;right:10px;bottom:calc(max(12px,env(safe-area-inset-bottom)) + 64px);width:min(300px,calc(100% - 20px));background:rgba(16,14,22,.97);border:1px solid #ffffff24;border-radius:14px;padding:8px 6px 6px;color:#ecebf2;box-shadow:0 12px 32px #0008;z-index:2}
 .sets[hidden]{display:none}
+.sets{max-height:calc(100% - 150px);overflow:auto}
+.sets h4.exp{margin:10px 10px 2px;padding-top:10px;border-top:1px solid #ffffff1a;font:600 11.5px Inter,sans-serif;letter-spacing:.04em;text-transform:uppercase;color:#ffb3ad}
+.snd-ctl{display:grid;grid-template-columns:1fr 1fr;gap:8px 12px;margin:2px 10px 8px;font-size:13px;color:#a4a1ae}
+.snd-ctl[hidden]{display:none}
+.snd-ctl label{display:flex;flex-direction:column;gap:4px}
+.snd-ctl select{min-height:36px;border-radius:8px;border:1px solid #ffffff2a;background:#1d1b25;color:#ecebf2;padding:0 8px;font-size:14px}
+.snd-ctl input[type=range]{accent-color:var(--acc)}
+.snd-pulse{grid-column:1/-1;min-height:38px;border-radius:19px;border:1px solid #ffffff2a;background:#1d1b25;color:#ecebf2;font-weight:600;cursor:pointer}
+.snd-pulse[aria-pressed=true]{background:var(--acc);border-color:var(--acc);color:#fff}
+.bar button.snd-btn{font-size:18px}
+.bar button.snd-btn[aria-pressed=true]{background:#ff5a4e33;color:#ffb3ad}
+.bar button.snd-btn[hidden]{display:none}
+.snd-fx{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.snd-hears{position:absolute;left:10px;right:10px;top:calc(max(10px,env(safe-area-inset-top)) + 64px);display:flex;gap:6px;flex-wrap:wrap;pointer-events:none;font-size:12.5px;color:#ecebf2}
+.snd-hears[hidden]{display:none}
+.snd-chip{display:flex;align-items:center;gap:6px;padding:3px 9px 3px 4px;border-radius:99px;background:rgba(16,14,22,.82);font-variant-numeric:tabular-nums;white-space:nowrap}
+.snd-chip i{width:16px;height:16px;border-radius:50%;border:1px solid #ffffff40}
+.snd-chip b{font-weight:650}
+.snd-chip.drone{opacity:.75}
+.snd-beat{display:flex;gap:5px;align-items:center;padding:0 6px;background:rgba(16,14,22,.82);border-radius:99px}
+.snd-beat i{width:8px;height:8px;border-radius:50%;background:#ffffff30}
+.snd-beat i.on{background:var(--acc)}
 .sets h3{margin:2px 10px 6px;font:600 15px Inter,sans-serif}
 .row{display:flex;align-items:center;gap:12px;padding:8px 10px;border-radius:10px;cursor:pointer;min-height:52px}
 .row:hover{background:#ffffff0d}
@@ -150,7 +172,9 @@ main.wrap{padding-top:8px}
 <div class="viewer" id="viewer" role="dialog" aria-modal="true" aria-labelledby="vTitle">
   <div class="stage" id="stage" tabindex="0" aria-label="Zoomable image. Plus and minus zoom, arrow keys pan, 0 fits, G toggles the grid, Escape goes back.">
     <canvas id="cv"></canvas>
+    <canvas id="snd-fx" class="snd-fx"></canvas>
   </div>
+  <div class="snd-hears" id="snd-hears" aria-live="polite" hidden></div>
   <div class="status" id="status"></div>
   <div class="topbar">
     <button class="ib" id="back" aria-label="Back to gallery">←</button>
@@ -176,6 +200,7 @@ main.wrap{padding-top:8px}
     <span class="sep"></span>
     <button id="fit" aria-label="Fit to screen">Fit</button>
     <button id="one" aria-label="Actual size">1:1</button>
+    <button id="snd-btn" class="snd-btn" aria-label="Sound (experimental)" aria-pressed="false" hidden>♪</button>
     <button id="gear" class="gear" aria-label="Viewer settings" aria-expanded="false" aria-controls="sets">⚙</button>
   </div>
   <div class="sets" id="sets" role="dialog" aria-label="Viewer settings" hidden>
@@ -186,6 +211,15 @@ main.wrap{padding-top:8px}
     </div>
     <label class="row"><span><b>Pixel info</b><small>Color values on hover or tap</small></span><input class="tg" type="checkbox" id="s-info" role="switch"></label>
     <label class="row"><span><b>Pixel grid</b><small>Lines between pixels when zoomed in</small></span><input class="tg" type="checkbox" id="s-grid" role="switch"></label>
+    <h4 class="exp">Experimental</h4>
+    <label class="row"><span><b>Sound</b><small>Hear the art: solid colors hum, details plink, zoom moves the undertone. Adds a ♪ button to play and stop.</small></span><input class="tg" type="checkbox" id="s-sound" role="switch"></label>
+    <div class="snd-ctl" id="snd-ctl" hidden>
+      <label>Mode <select id="snd-mode"><option value="box">Music box</option><option value="drift">Drift</option></select></label>
+      <label>Mood <select id="snd-mood"><option value="bright">Bright</option><option value="moody">Moody</option><option value="dreamy">Dreamy</option></select></label>
+      <label>Tempo <input type="range" id="snd-bpm" min="30" max="120" value="75"></label>
+      <label>Volume <input type="range" id="snd-vol" min="0" max="100" value="70"></label>
+      <button class="snd-pulse" id="snd-pulse" aria-pressed="false" title="A soft thump on every beat">Pulse</button>
+    </div>
     <p class="keys">Saved on this device. Keyboard: G grid, Esc closes.</p>
     <p class="ver" id="ver" hidden></p>
   </div>
@@ -295,7 +329,7 @@ let src=null,W=0,H=0,mbase=null,levels=null,loadToken=0,lastFocus=null,pinned=fa
 let s=1,x=0,y=0,minS=.1,maxS=64,cw=0,ch=0,dpr=1,grid=true,raf=0,anim=0,hov=null,glideRaf=0,samples=[];
 
 /* settings, remembered on this device */
-const SKEY='pixelzoom.settings',defaults={momentum:true,glide:'medium',info:true,grid:true};
+const SKEY='pixelzoom.settings',defaults={momentum:true,glide:'medium',info:true,grid:true,sound:false};
 let settings={...defaults};
 try{const saved=JSON.parse(localStorage.getItem(SKEY)||'{}');for(const k in defaults)if(typeof saved[k]===typeof defaults[k])settings[k]=saved[k]}catch(e){}
 grid=settings.grid;
@@ -322,6 +356,7 @@ function openArt(i){
 function closeViewer(){
   if(!viewer.classList.contains('open'))return;
   viewer.classList.remove('open');document.body.classList.remove('viewing');loadToken++;stopGlide();closeSettings();
+  if(window.pzSound&&pzSound.isOn())pzSound.toggle(false).then(syncSoundBtn);
   if(album)document.title=album.title+' · '+siteTitle;
   if(lastFocus&&lastFocus.focus)lastFocus.focus({preventScroll:true});
 }
@@ -387,6 +422,7 @@ function draw(){
     }
   }
   ui();
+  if(window.pzSound)pzSound.onDraw();
 }
 
 function ui(){
@@ -446,7 +482,7 @@ function sizeMinimap(){
 }
 
 function setSource(el,w,h){
-  src=el;W=w;H=h;levels=null;
+  src=el;W=w;H=h;levels=null;if(window.pzSound)pzSound.onImage(el,w,h);
   if(w*h>BIG&&window.createImageBitmap)buildLevels(el,w,h,loadToken);
   resize();limits();sizeMinimap();fit(false);
 }
@@ -608,13 +644,21 @@ function syncSettings(){
   $('s-mom').checked=settings.momentum;$('s-info').checked=settings.info;$('s-grid').checked=settings.grid;
   for(const b of $('s-glide').children)b.setAttribute('aria-checked',b.dataset.v===settings.glide);
   $('s-glide').setAttribute('aria-disabled',!settings.momentum);
+  $('s-sound').checked=settings.sound;$('snd-ctl').hidden=!settings.sound;$('snd-btn').hidden=!settings.sound;
 }
+function syncSoundBtn(){$('snd-btn').setAttribute('aria-pressed',!!(window.pzSound&&pzSound.isOn()))}
 function openSettings(){syncSettings();setsEl.hidden=false;gear.setAttribute('aria-expanded','true');$('s-mom').focus({preventScroll:true})}
 function closeSettings(){if(setsEl.hidden)return;setsEl.hidden=true;gear.setAttribute('aria-expanded','false')}
 gear.onclick=e=>{e.stopPropagation();setsEl.hidden?openSettings():closeSettings()};
 $('s-mom').onchange=e=>{settings.momentum=e.target.checked;if(!settings.momentum)stopGlide();saveSettings();syncSettings()};
 $('s-info').onchange=e=>{settings.info=e.target.checked;if(!settings.info)unpin();saveSettings()};
 $('s-grid').onchange=e=>setGrid(e.target.checked);
+// experimental sound: off unless turned on here; the ♪ button then plays and stops it
+$('s-sound').onchange=async e=>{
+  settings.sound=e.target.checked;saveSettings();syncSettings();
+  if(window.pzSound)await pzSound.toggle(settings.sound);syncSoundBtn();
+};
+$('snd-btn').onclick=async()=>{if(!window.pzSound||!settings.sound)return;await pzSound.toggle(!pzSound.isOn());syncSoundBtn()};
 for(const b of $('s-glide').children)b.onclick=()=>{settings.glide=b.dataset.v;saveSettings();syncSettings()};
 setsEl.addEventListener('keydown',e=>{if(e.key==='Escape'){e.stopPropagation();closeSettings();gear.focus()}});
 document.addEventListener('pointerdown',e=>{if(!setsEl.hidden&&!setsEl.contains(e.target)&&e.target!==gear)closeSettings()},true);
@@ -630,8 +674,424 @@ addEventListener('keydown',e=>{
   else h=false;if(h)e.preventDefault();
 });
 
+window.__pz={view:()=>({s,x,y,cw,ch,dpr,fit:W?fitS():1}),settings:()=>settings};
 const resizeObs=new ResizeObserver(resize);resizeObs.observe(st);
 loadGallery();
+}
+</script>
+<script>
+/* ======================================================================
+   EXPERIMENTAL: SOUND
+   Off by default. Turned on in Settings > Experimental. Plays the art as
+   music: solid colors hum, detailed areas plink, zoom moves the undertone,
+   and in Music box mode the view is read like a score with each sounding
+   shape lighting up. Everything is synthesized live in the browser.
+   ====================================================================== */
+{
+const $=id=>document.getElementById(id);
+const api=window.__pz;
+// the gallery's view, copied in before each use (in analysis-pixel units)
+let W=0,H=0,s=1,x=0,y=0,cw=0,ch=0,dpr=1,ps=1,fitV=1,lastS=0;
+function sync(){const v=api.view();ps=ps||1;s=v.s/ps;x=v.x;y=v.y;cw=v.cw;ch=v.ch;dpr=v.dpr;fitV=v.fit/ps;
+  const fxc=$('snd-fx');if(fxc&&(fxc.width!==Math.round(cw*dpr)||fxc.height!==Math.round(ch*dpr))){fxc.width=Math.round(cw*dpr);fxc.height=Math.round(ch*dpr)}}
+const fitS=()=>fitV;
+/* ---------- listening: what colors are on screen ---------- */
+let pix=null;
+function prepPixels(el,aw,ah){
+  // analysis copy of the art: full size up to 2048 px on the long side, scaled down beyond that
+  ps=Math.min(1,2048/Math.max(aw,ah));W=Math.max(1,Math.round(aw*ps));H=Math.max(1,Math.round(ah*ps));
+  try{const c=document.createElement('canvas');c.width=W;c.height=H;const g=c.getContext('2d',{willReadFrequently:true});g.imageSmoothingEnabled=ps<1;g.drawImage(el,0,0,W,H);pix=g.getImageData(0,0,W,H).data}catch(e){pix=null}
+}
+function hsv(r,g,b){r/=255;g/=255;b/=255;const mx=Math.max(r,g,b),mn=Math.min(r,g,b),d=mx-mn;let h=0;
+  if(d){h=mx===r?((g-b)/d)%6:mx===g?(b-r)/d+2:(r-g)/d+4;h*=60;if(h<0)h+=360}return{h,s:mx?d/mx:0,v:mx}}
+function listen(){
+  // sample the visible part of the art on a 48 x 48 grid
+  if(!pix)return null;
+  const N=48,x0=Math.max(0,-x/s),y0=Math.max(0,-y/s),x1=Math.min(W,(cw-x)/s),y1=Math.min(H,(ch-y)/s);
+  if(x1<=x0||y1<=y0)return null;
+  const groups=new Map();let total=0,edges=0,dark=0,prev=-1;
+  const rowKeys=new Int32Array(N);
+  for(let j=0;j<N;j++){prev=-1;for(let i=0;i<N;i++){
+    const px=Math.min(W-1,Math.floor(x0+(i+.5)*(x1-x0)/N)),py=Math.min(H-1,Math.floor(y0+(j+.5)*(y1-y0)/N)),o=(py*W+px)*4;
+    const r=pix[o],g=pix[o+1],b=pix[o+2],key=(r>>4)<<8|(g>>4)<<4|(b>>4);
+    if(prev>=0&&key!==prev)edges++;prev=key;total++;rowKeys[i]=key;
+    const c=hsv(r,g,b);if(c.v<.14){dark++;continue}
+    // hue bands (or "gray") become voices; light and dark of one hue share a voice
+    const band=c.s<.1?'g'+(c.v>.7?2:c.v>.4?1:0):'h'+Math.floor(((c.h+15)%360)/30);
+    let G=groups.get(band);if(!G){G={n:0,r:0,g:0,b:0,s:0,v:0,cx:0,edge:0,colY:new Float32Array(8),colN:new Uint16Array(8)};groups.set(band,G)}
+    G.n++;G.r+=r;G.g+=g;G.b+=b;G.s+=c.s;G.v+=c.v;G.cx+=i/(N-1);
+    if(i>0&&key!==rowKeys[i-1])G.edge++;                       // how often this color is broken up: checkers and dots score high
+    const col=Math.floor(i/N*8);G.colY[col]+=j/(N-1);G.colN[col]++;  // where the color sits, column by column: its shape
+  }}
+  const list=[...groups.entries()].map(([k,G])=>({k,share:G.n/total,rgb:[G.r/G.n,G.g/G.n,G.b/G.n],
+      hue:k[0]==='h'?(+k.slice(1))*30:0,sat:G.s/G.n,val:G.v/G.n,pan:G.cx/G.n*2-1,
+      texture:Math.min(1,G.edge/G.n),shape:[...G.colY].map((yy,c)=>G.colN[c]?yy/G.colN[c]:null)}))
+    .filter(v=>v.share>.004).sort((a,b)=>b.share-a.share).slice(0,6);
+  return{voices:list,dark:dark/total,detail:edges/total,zoom:s/fitS()};
+}
+
+/* ---------- music: one pentatonic scale, so nothing clashes ---------- */
+const MOODS={bright:{root:57,steps:[0,2,4,7,9]},moody:{root:57,steps:[0,3,5,7,10]},dreamy:{root:57,steps:[0,2,4,6,9]}};
+const NAMES=['C','C♯','D','D♯','E','F','F♯','G','G♯','A','A♯','B'];
+const hz=m=>440*2**((m-69)/12),nm=m=>NAMES[m%12]+(Math.floor(m/12)-1);
+function noteFor(v,mood){
+  const M=MOODS[mood],steps=M.steps;
+  if(v.k[0]==='g')return v.val>.7?M.root+19:v.val>.4?M.root+12+steps[2]:M.root+7;  // white rings high on the fifth; grays sit lower
+  const deg=Math.floor(((v.hue+15)%360)/360*steps.length*2);                  // hue wheel across two octaves of the scale
+  const oct=v.val>.82?12:v.val<.45?-12:0;                                      // brightness picks the octave
+  let n=M.root+12+steps[deg%steps.length]+12*Math.floor(deg/steps.length)+oct;
+  while(n>M.root+31)n-=12;  // keep the top end pleasant (E6 at most)
+  return n;
+}
+
+
+let pulseOn=false,fbGain,droneMidi=45;
+let ac=null,master,filt,wet,dry,droneGain,droneLP,droneVoice=null,droneIdx=0,state=null,timer=0,step=0,nextT=0,on=false;
+function setupAudio(){
+  ac=new (window.AudioContext||window.webkitAudioContext)();
+  master=ac.createGain();master.gain.value=0;
+  filt=ac.createBiquadFilter();filt.type='lowpass';filt.frequency.value=2400;filt.Q.value=.6;
+  const comp=ac.createDynamicsCompressor();comp.threshold.value=-20;comp.ratio.value=4;
+  // a soft room: generated reverb plus a retro echo
+  // a big, soft hall: a long 6-second tail with a short pre-delay, darkened so it floats instead of hisses
+  const verb=ac.createConvolver(),len=ac.sampleRate*6,pre=Math.floor(ac.sampleRate*.04),ir=ac.createBuffer(2,len,ac.sampleRate);
+  for(let c=0;c<2;c++){const d=ir.getChannelData(c);for(let i=pre;i<len;i++)d[i]=(Math.random()*2-1)*Math.pow(1-(i-pre)/(len-pre),2.2)}
+  verb.buffer=ir;
+  const echo=ac.createDelay(1.5),fb=ac.createGain();echo.delayTime.value=.5;fb.gain.value=.4;echo.connect(fb);fb.connect(echo);fbGain=fb;
+  wet=ac.createGain();wet.gain.value=.9;dry=ac.createGain();dry.gain.value=.6;
+  const tail=ac.createBiquadFilter();tail.type='lowpass';tail.frequency.value=3200;
+  filt.connect(dry);filt.connect(verb);filt.connect(echo);echo.connect(tail);verb.connect(tail);tail.connect(wet);
+  dry.connect(comp);wet.connect(comp);comp.connect(master);master.connect(ac.destination);
+  // drone: the dark background hums quietly on the root
+  // drone: the dark background hums warmly. Each undertone is its own voice so a
+  // change can crossfade between two in-tune tones instead of sliding through others.
+  droneGain=ac.createGain();droneGain.gain.value=0;
+  droneLP=ac.createBiquadFilter();droneLP.type='lowpass';droneLP.frequency.value=480;
+  droneLP.connect(droneGain);droneGain.connect(filt);
+  droneIdx=toneIndex(-1);droneVoice=startDrone(droneTone(droneIdx),0);
+  const z=Math.min(1,Math.log2(s/fitS()+1)/5);filt.frequency.value=1400+z*6000;droneLP.frequency.value=420+z*700;
+}
+function blip(t,midi,dur,vol,wave,pan,bright){
+  const o=ac.createOscillator(),g=ac.createGain(),p=ac.createStereoPanner?ac.createStereoPanner():null,lp=ac.createBiquadFilter();
+  o.type=wave;o.frequency.value=hz(midi);lp.type='lowpass';lp.frequency.value=900+bright*5200;
+  g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(vol,t+.008);g.gain.exponentialRampToValueAtTime(.0008,t+dur);
+  o.connect(lp);lp.connect(g);if(p){p.pan.value=Math.max(-.9,Math.min(.9,pan));g.connect(p);p.connect(filt)}else g.connect(filt);
+  o.start(t);o.stop(t+dur+.05);
+}
+function thump(t,midi,vol){
+  // the pulse: a soft 8-bit thump that drops in pitch, on every beat
+  const o=ac.createOscillator(),g=ac.createGain();o.type='triangle';
+  o.frequency.setValueAtTime(hz(midi+12),t);o.frequency.exponentialRampToValueAtTime(hz(midi),t+.07);
+  g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(vol,t+.004);g.gain.exponentialRampToValueAtTime(.0008,t+.22);
+  o.connect(g);g.connect(dry);o.start(t);o.stop(t+.25);
+}
+/* ---- how the picture is heard ----
+   SOLID COLOR (big, unbroken areas) hums: a warm, pure, sustained tone with no overtones,
+   its note set by the hue, low in the register. Several solid colors on screen make a
+   soft chord, and it changes as you pan or zoom.
+   COMPLEX DETAIL plinks: see the scheduler. Black is the drone underneath it all. */
+const complexity=v=>Math.min(1,Math.max(0,(v.texture-.12)/.6));
+const isHum=v=>v.texture<.22&&v.share>.02;
+function scaleIndex(m,M){const pc=(m-M.root+120)%12,ix=M.steps.indexOf(pc);return ix<0?0:ix}
+function fromIndex(k,base,M){
+  const oct=base-((base-M.root+120)%12);let m=oct+M.steps[((k%5)+5)%5]+12*Math.floor(k/5);
+  while(m>M.root+31)m-=12;while(m<M.root-3)m+=12;return m;
+}
+function humNote(v,mood){
+  const M=MOODS[mood];
+  if(v.k[0]==='g')return v.val>.7?M.root+12:M.root-5;
+  const deg=Math.floor(v.hue/360*5)%5;return M.root-12+M.steps[deg]+(v.val>.75?12:0);
+}
+/* ---- MUSIC BOX mode: the visible picture is the score ----
+   A playhead sweeps across the view, left to right then back.
+   Each step reads one column of the view (every art pixel when zoomed in):
+   - a color that STARTS in this column (it wasn't there in the previous column) plays a note
+   - the row is the pitch: higher on screen = higher note, on the scale
+   - how far the color runs ahead horizontally is how long the note rings
+   - the color family is the instrument, and busy columns get more overtones
+   - big solid areas don't plink; they hum, as in Drift
+   No dice: the same view always plays the same piece, and nudging the view nudges the piece.
+   Tiny timing and volume variations come from the pixels themselves, so it breathes. */
+/* The reading grid follows the art. Zoomed in (about 128 art pixels across or fewer),
+   every art pixel is read exactly. Zoomed out, a finer sampled grid is used. */
+function viewBox(){return{x0:Math.max(0,-x/s),y0:Math.max(0,-y/s),x1:Math.min(W,(cw-x)/s),y1:Math.min(H,(ch-y)/s)}}
+function grid(vb){
+  const vw=vb.x1-vb.x0,vh=vb.y1-vb.y0;
+  if(vw<=128&&vh<=256){const gx0=Math.floor(vb.x0),gy0=Math.floor(vb.y0);
+    return{exact:true,cols:Math.ceil(vb.x1)-gx0,rows:Math.ceil(vb.y1)-gy0,ax:c=>gx0+c,ay:r=>gy0+r,x0:gx0,y0:gy0,cw:1,rh:1}}
+  const cols=96,rows=Math.max(32,Math.min(128,Math.round(cols*vh/vw)));
+  return{exact:false,cols,rows,ax:c=>Math.min(W-1,Math.floor(vb.x0+(c+.5)*vw/cols)),ay:r=>Math.min(H-1,Math.floor(vb.y0+(r+.5)*vh/rows)),x0:vb.x0,y0:vb.y0,cw:vw/cols,rh:vh/rows};
+}
+function cell(G,c,r){
+  if(c<0||c>=G.cols||r<0||r>=G.rows)return null;
+  const px=G.ax(c),py=G.ay(r);if(px<0||py<0||px>=W||py>=H)return null;
+  const o=(py*W+px)*4,rr=pix[o],gg=pix[o+1],bb=pix[o+2],c2=hsv(rr,gg,bb);
+  if(c2.v<.14)return null;
+  const k=c2.s<.1?'g'+(c2.v>.7?2:c2.v>.4?1:0):'h'+Math.floor(((c2.h+15)%360)/30);
+  return{k,hue:k[0]==='h'?(+k.slice(1))*30:0,sat:c2.s,val:c2.v,key:(rr>>4)<<8|(gg>>4)<<4|(bb>>4),rgb:Math.min(255,rr+40)+','+Math.min(255,gg+40)+','+Math.min(255,bb+40)};
+}
+const jitter=(a,b)=>{let h=(a*73856093^b*19349663)>>>0;h=Math.imul(h^(h>>>13),1274126177);return((h^(h>>>16))>>>0)/4294967295};
+let boxPos=0,boxDir=1;
+function musicBox(t,stepNo,sixteenth,mood){
+  if(!pix)return;
+  const vb=viewBox();if(vb.x1<=vb.x0||vb.y1<=vb.y0)return;
+  const G=grid(vb),per=G.cols>96?2:1;                   // wide grids read two columns per step so a pass stays about 4 bars
+  if(boxPos>=G.cols){boxPos=G.cols-1;boxDir=-1}
+  for(let q=0;q<per;q++){
+    playColumn(t+q*sixteenth/per,G,boxPos,boxDir,sixteenth,mood);
+    boxPos+=boxDir;if(boxPos>=G.cols){boxPos=G.cols-1;boxDir=-1}else if(boxPos<0){boxPos=0;boxDir=1}
+  }
+}
+function playColumn(t,G,c,dir,sixteenth,mood){
+  const M=MOODS[mood],hum=new Set(state?state.voices.filter(isHum).map(v=>v.k):[]);
+  const col=[];let changes=0,prevK=null;
+  for(let r=0;r<G.rows;r++){const q=cell(G,c,r);col.push(q);const kk=q?q.key:-1;if(prevK!==null&&kk!==prevK)changes++;prevK=kk}
+  const busy=Math.min(1,changes/(G.rows/6));
+  // find every shape that starts in this column
+  const starts=[];
+  for(let r=0;r<G.rows;r++){
+    const q=col[r];if(!q)continue;
+    if(r>0&&col[r-1]&&col[r-1].key===q.key)continue;                   // one note per vertical run: its top edge
+    let backRun=0;while(backRun<12){const b=cell(G,c-dir*(backRun+1),r);if(!b||b.key!==q.key)break;backRun++}
+    if(backRun>0&&backRun<12)continue;                                 // still ringing from a start just behind; long lines sound again every 12 columns
+    let vrun=1;while(r+vrun<G.rows&&col[r+vrun]&&col[r+vrun].key===q.key)vrun++;
+    if(hum.has(q.k)&&vrun>G.rows*.35)continue;                         // big solid area: it hums instead
+    let run=1;while(run<12){const a=cell(G,c+dir*run,r);if(!a||a.key!==q.key)break;run++}
+    starts.push({r,q,vrun,run});
+  }
+  if(!starts.length)return;
+  // up to 10 notes per column; crowded columns play each note softer so dense areas shimmer
+  const pickN=starts.length>10?starts.filter((_,n)=>n%Math.ceil(starts.length/10)===0):starts;
+  const soft=1/Math.sqrt(Math.max(1,pickN.length/2));
+  for(const {r,q,vrun,run} of pickN){
+    const k=Math.round((1-(r+vrun/2)/(G.rows-1))*14)-3,base=M.root+12;
+    let m=fromIndex(k,base,M);if(q.k==='g2'&&m+12<=M.root+31)m+=12;
+    const j=jitter(G.ax(c)*7+1,G.ay(r));
+    const dur=sixteenth*(1.2+Math.min(run,8)*1.1);
+    flash(t,G,c,r,run,dir,vrun,q.key,q.rgb,dur);
+    plink(family({k:q.k,hue:q.hue,val:q.val}),t+(j-.5)*.012,m,dur,(.05+.03*Math.min(1,vrun/4))*(.9+j*.2)*soft,(c/(G.cols-1))*1.6-.8,Math.max(busy,q.sat*.6));
+  }
+}
+/* light up the art's own pixels as they sound: the pixels of the shape that starts the note
+   flash brightly in their color, and the rest of the shape it rings across glows softly,
+   both fading with the note. Pinned to the art, so they stay put while you pan or zoom. */
+const fx=$('snd-fx'),fctx=fx.getContext('2d');let flashes=[],fxRaf=0;
+const keyAt=(ix,iy)=>{const o=(iy*W+ix)*4;return(pix[o]>>4)<<8|(pix[o+1]>>4)<<4|(pix[o+2]>>4)};
+function flash(t,G,c,r,run,dir,vrun,key,rgb,dur){
+  const pick=(ax0,ax1,ay0,ay1,cap)=>{const out=[];
+    for(let iy=Math.max(0,Math.floor(ay0));iy<Math.min(H,Math.ceil(ay1))&&out.length<cap;iy++)
+      for(let ix=Math.max(0,Math.floor(ax0));ix<Math.min(W,Math.ceil(ax1))&&out.length<cap;ix++)
+        if(keyAt(ix,iy)===key)out.push(ix,iy);
+    return out};
+  const cx0=G.x0+c*G.cw,y0=G.y0+r*G.rh,y1=y0+vrun*G.rh,lo=Math.min(c,c+dir*(run-1)),hi=Math.max(c,c+dir*(run-1));
+  const f={hot:pick(cx0,cx0+G.cw,y0,y1,800),trail:run>1?pick(G.x0+lo*G.cw,G.x0+(hi+1)*G.cw,y0,y1,2000):[],rgb,dur:Math.max(.3,dur),start:0};
+  if(!f.hot.length)f.hot=[G.ax(c),G.ay(r)];
+  setTimeout(()=>{f.start=performance.now();flashes.push(f);if(!fxRaf)fxRaf=requestAnimationFrame(drawFx)},Math.max(0,(t-ac.currentTime)*1000));
+}
+function drawFx(now){
+  fxRaf=0;fctx.setTransform(1,0,0,1,0,0);fctx.clearRect(0,0,fx.width,fx.height);
+  flashes=flashes.filter(f=>now-f.start<f.dur*1000);
+  const S=s*dpr,ox=x*dpr,oy=y*dpr,sz=Math.max(1,S);
+  fctx.globalCompositeOperation='lighter';
+  for(const f of flashes){
+    const a=1-(now-f.start)/(f.dur*1000),e=a*a;
+    fctx.fillStyle=`rgba(${f.rgb},${.5*e})`;
+    for(let k=0;k<f.trail.length;k+=2)fctx.fillRect(ox+f.trail[k]*S,oy+f.trail[k+1]*S,sz,sz);   // the shape it rings across
+    fctx.fillStyle=`rgba(${f.rgb},${.95*e})`;
+    for(let k=0;k<f.hot.length;k+=2)fctx.fillRect(ox+f.hot[k]*S,oy+f.hot[k+1]*S,sz,sz);          // the pixels that sounded
+    fctx.fillStyle=`rgba(255,255,255,${.55*e})`;for(let k=0;k<f.hot.length;k+=2)fctx.fillRect(ox+f.hot[k]*S,oy+f.hot[k+1]*S,sz,sz);    // white-hot core
+    const g=Math.max(2,S*.6);fctx.fillStyle=`rgba(${f.rgb},${.22*e})`;for(let k=0;k<f.hot.length;k+=2)fctx.fillRect(ox+f.hot[k]*S-g,oy+f.hot[k+1]*S-g,sz+2*g,sz+2*g);  // soft halo
+  }
+  fctx.globalCompositeOperation='source-over';
+  if(flashes.length)fxRaf=requestAnimationFrame(drawFx);
+}
+const hums=new Map();  // key -> {o1,o2,g,p,midi}
+function startHum(v,midi){
+  const T=ac.currentTime,f=hz(midi),o1=ac.createOscillator(),o2=ac.createOscillator(),lp=ac.createBiquadFilter(),g=ac.createGain(),p=ac.createStereoPanner?ac.createStereoPanner():null;
+  o1.type='sine';o2.type='sine';o1.frequency.value=f;o2.frequency.value=f*1.003;lp.type='lowpass';lp.frequency.value=f*2.2;
+  g.gain.value=0;o1.connect(lp);o2.connect(lp);lp.connect(g);
+  if(p){p.pan.value=v.pan*.5;g.connect(p);p.connect(filt)}else g.connect(filt);
+  o1.start();o2.start();return{o1,o2,g,p,midi};
+}
+function endHum(h){const T=ac.currentTime;h.g.gain.cancelScheduledValues(T);h.g.gain.setTargetAtTime(0,T,.35);h.o1.stop(T+3);h.o2.stop(T+3)}
+function updateHums(){
+  if(!ac||!on)return;
+  const mood=$('snd-mood').value,T=ac.currentTime,want=new Map();
+  if(state)for(const v of state.voices)if(isHum(v)&&want.size<3)want.set(v.k+':'+humNote(v,mood),v);
+  for(const [k,h] of hums)if(!want.has(k)){endHum(h);hums.delete(k)}
+  for(const [k,v] of want){
+    let h=hums.get(k);if(!h){h=startHum(v,+k.split(':')[1]);hums.set(k,h)}
+    h.g.gain.setTargetAtTime(Math.min(.16,.05+Math.sqrt(v.share)*.13),T,.25);
+    if(h.p)h.p.pan.setTargetAtTime(v.pan*.5,T,.3);
+  }
+}
+let lastListen=0,listenTimer=0;
+function viewChanged(){
+  // re-hear the picture shortly after any pan or zoom, so hums follow you
+  if(!ac||!on)return;const now=performance.now();
+  if(now-lastListen>150){lastListen=now;state=listen();updateHums()}
+  else if(!listenTimer)listenTimer=setTimeout(()=>{listenTimer=0;lastListen=performance.now();state=listen();updateHums()},160);
+}
+function plink(kind,t,midi,dur,vol,pan,c){
+  // overtones grow with complexity: simple detail is a soft plink, intricate detail sparkles
+  instr(kind,t,midi,dur,vol,pan,c);
+  if(c>.25){const o=ac.createOscillator(),g=ac.createGain(),f=hz(midi);o.type='sine';o.frequency.value=f*(c>.6?4:3);
+    g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(vol*c*.45,t+.004);g.gain.exponentialRampToValueAtTime(.0006,t+dur*.6);
+    o.connect(g);g.connect(filt);o.start(t);o.stop(t+dur)}
+}
+/* each color family has its own instrument, so regions sound different */
+function family(v){
+  if(v.k[0]==='g')return v.val>.7?'glass':'soft';
+  const h=v.hue;
+  if(h<15||h>=345)return 'lead';      // reds: buzzy square lead
+  if(h<65)return 'bell';              // orange and gold: bright bells
+  if(h<170)return 'pluck';            // yellow-greens and greens: plucked
+  if(h<255)return 'soft';             // cyan and blue: soft, rounded
+  return 'pulse';                     // purple and pink: thin pulse wave
+}
+let pulseWave=null;
+function instr(kind,t,midi,dur,vol,pan,bright){
+  const f=hz(midi),g=ac.createGain(),p=ac.createStereoPanner?ac.createStereoPanner():null,lp=ac.createBiquadFilter();
+  lp.type='lowpass';lp.frequency.value=900+bright*6500;
+  const out=p?(p.pan.value=Math.max(-.9,Math.min(.9,pan)),g.connect(p),p):g;out.connect(filt);lp.connect(g);
+  const osc=(type,freq,gain)=>{const o=ac.createOscillator();if(type==='pulse'){if(!pulseWave){const n=32,re=new Float32Array(n),im=new Float32Array(n);for(let k=1;k<n;k++)im[k]=2/(k*Math.PI)*Math.sin(k*Math.PI*.125);pulseWave=ac.createPeriodicWave(re,im)}o.setPeriodicWave(pulseWave)}else o.type=type;
+    o.frequency.value=freq;const og=ac.createGain();og.gain.value=gain;o.connect(og);og.connect(lp);o.start(t);o.stop(t+dur+.1);return o};
+  let atk=.006;
+  if(kind==='lead'){osc('square',f,.8)}
+  else if(kind==='pulse'){osc('pulse',f,1)}
+  else if(kind==='bell'){osc('sine',f,.9);osc('sine',f*3.01,.35);osc('sine',f*5.2,.12);lp.frequency.value=7000}   // bright, metallic partials
+  else if(kind==='glass'){osc('sine',f*2,.7);osc('sine',f*4.02,.25);lp.frequency.value=8000}
+  else if(kind==='pluck'){const o=osc('triangle',f,1);o.frequency.setValueAtTime(f*1.5,t);o.frequency.exponentialRampToValueAtTime(f,t+.03);dur=Math.min(dur,.22)}
+  else {osc('triangle',f,1);atk=Math.min(.12,dur*.3)}                                     // soft
+  g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(vol,t+atk);g.gain.exponentialRampToValueAtTime(.0008,t+dur);
+}
+function pad(t,midi,dur,vol,pan){
+  const o=ac.createOscillator(),o2=ac.createOscillator(),g=ac.createGain(),p=ac.createStereoPanner?ac.createStereoPanner():null;
+  o.type='triangle';o2.type='sine';o.frequency.value=hz(midi);o2.frequency.value=hz(midi)*1.003;
+  g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(vol,t+dur*.35);g.gain.linearRampToValueAtTime(0,t+dur);
+  o.connect(g);o2.connect(g);if(p){p.pan.value=pan*.6;g.connect(p);p.connect(filt)}else g.connect(filt);
+  o.start(t);o2.start(t);o.stop(t+dur+.05);o2.stop(t+dur+.05);
+}
+function zoomLevel(){return state?Math.min(1,Math.log2(state.zoom+1)/5):0}
+function schedule(){
+  const bpm=+$('snd-bpm').value,sixteenth=60/bpm/4,mood=$('snd-mood').value,M=MOODS[mood];
+  while(nextT<ac.currentTime+.12){
+    const t=nextT,i=step%16,beat=i%4===0,bar=i===0;
+    if(beat){
+      // re-read the screen every beat, so moving around is heard within a second
+      state=listen();updateHums();
+      if(!zloop)droneGain.gain.setTargetAtTime(droneLevel(),t,.5);
+      if(pulseOn)thump(t,M.root-24,bar?.2:.12);
+      const when=Math.max(0,(t-ac.currentTime)*1000);setTimeout(()=>{showHears(state,mood,i/4)},when);
+    }
+    if(bar){
+    }
+    if($('snd-mode').value==='box')musicBox(t,step,sixteenth,mood);
+    else if(state&&state.voices.length){
+      /* plinks come only from the complex parts: checkers, dots, thin lines, small details.
+         The more complex a color's area, the more often it plinks, the more overtones each
+         note has, and the more often notes tumble down in a little plinko cascade.
+         Its shape is still the melody (higher on screen = higher note). */
+      state.voices.forEach((v,n)=>{
+        if(isHum(v))return;
+        const c=complexity(v),col=Math.floor(i/2),yy=v.shape[col];if(yy==null)return;
+        const on=c>.55?true:c>.3?i%2===0:i%4===0;
+        if(!on||Math.random()>(.25+c*.6)*Math.min(1,.5+v.share*6))return;
+        const M=MOODS[mood],base=noteFor(v,mood);
+        let k=scaleIndex(base,M)+Math.round((1-yy)*6)-3+(c>.55&&i%2?1:0);
+        if(Math.random()<.15)k+=Math.random()<.5?1:-1;
+        const vol=(.035+Math.min(.09,Math.sqrt(v.share)*.2))*(n>2?.7:1);
+        const dur=c>.55?sixteenth*1.2:sixteenth*2.4;
+        plink(family(v),t,fromIndex(k,base,M),dur,vol,v.pan,c);
+        if(Math.random()<c*.22){for(let q=1;q<=3;q++)plink(family(v),t+q*sixteenth/2.2,fromIndex(k-q,base,M),dur*.8,vol*(1-q*.18),v.pan,c)}  // plinko
+      });
+    }
+    nextT+=sixteenth;step++;
+  }
+}
+
+/* the undertone follows zoom right away, but only along a ladder of tones that
+   fit every note of the scale: root, fifth, octave, and the fifth above that.
+   Crossing a step crossfades to the new tone in about a quarter second, so it
+   never slides through out-of-tune pitches and never waits for the beat. */
+let zv=0,zlast=0,zloop=0;
+const LADDER=[0,7,12,19];  // root, fifth, octave, fifth above it
+const droneLevel=()=>state?.07+state.dark*.13:.08;
+const zoomPos=()=>Math.max(0,Math.min(1,Math.log2(s/fitS())/5))*(LADDER.length-1);  // 0..3 from fully out to deep zoom
+function toneIndex(cur){
+  const p=zoomPos();if(cur<0)return Math.round(p);
+  // a little stickiness so hovering on a boundary doesn't flicker between two tones
+  if(p>cur+.6)return Math.min(LADDER.length-1,Math.round(p));
+  if(p<cur-.6)return Math.max(0,Math.round(p));
+  return cur;
+}
+function droneTone(i){return MOODS[$('snd-mood').value].root-12+LADDER[i]}
+function startDrone(midi,fade){
+  const o=ac.createOscillator(),o2=ac.createOscillator(),g=ac.createGain(),T=ac.currentTime;
+  o.type='triangle';o2.type='triangle';o.frequency.value=hz(midi);o2.frequency.value=hz(midi)*1.004;  // two close voices: a soft chorus
+  g.gain.setValueAtTime(0,T);g.gain.setTargetAtTime(.7,T,fade||.02);
+  o.connect(g);o2.connect(g);g.connect(droneLP);o.start();o2.start();droneMidi=midi;
+  return{o,o2,g};
+}
+function stopDrone(v,fade){const T=ac.currentTime;v.g.gain.cancelScheduledValues(T);v.g.gain.setTargetAtTime(0,T,fade);v.o.stop(T+fade*8);v.o2.stop(T+fade*8)}
+function moveDrone(i){
+  if(i===droneIdx&&droneVoice)return;
+  droneIdx=i;const old=droneVoice;droneVoice=startDrone(droneTone(i),.08);if(old)stopDrone(old,.1);
+  droneLabel(nm(droneMidi));
+}
+function zoomed(old){
+  if(!ac||!on||!old)return;
+  moveDrone(toneIndex(droneIdx));   // respond immediately, on the gesture itself
+  if(!zloop){zlast=performance.now();zloop=requestAnimationFrame(zoomTick)}
+}
+function zoomTick(now){
+  // warmth opens a little as you zoom in; this follows the gesture continuously
+  const T=ac.currentTime,z=Math.min(1,Math.log2(s/fitS()+1)/5);
+  filt.frequency.setTargetAtTime(1400+z*6000,T,.06);droneLP.frequency.setTargetAtTime(420+z*700,T,.06);
+  zloop=0;
+}
+function droneLabel(txt){const c=document.getElementById('snd-dchip');if(c&&c.lastChild)c.lastChild.textContent=' '+txt}
+function showHears(st,mood,beatNo){
+  const box=$('snd-hears');box.textContent='';
+  if(beatNo!=null){const d=document.createElement('span');d.className='snd-beat';d.setAttribute('aria-hidden','true');
+    for(let k=0;k<4;k++){const b=document.createElement('i');if(k===beatNo)b.className='on';d.append(b)}box.append(d)}
+  if(!st)return;
+  const add=(rgb,label,txt,cls)=>{const c=document.createElement('span');c.className='snd-chip'+(cls?' '+cls:'');if(cls==='drone')c.id='snd-dchip';const i=document.createElement('i');i.style.background=rgb;const b=document.createElement('b');b.textContent=label;c.append(i,b,txt);box.append(c)};
+  for(const v of st.voices.slice(0,5)){const h=isHum(v);add(`rgb(${v.rgb.map(Math.round).join(',')})`,h?'hum':'plink',' '+nm(h?humNote(v,mood):noteFor(v,mood))+' · '+(v.share<.01?'<1':Math.round(v.share*100))+'%')}
+  add('#111','drone',' '+nm(on?droneMidi:MOODS[mood].root-12),'drone');
+}
+async function setSound(v){
+  if(v&&!ac)setupAudio();
+  if(!ac)return;
+  on=v;$('snd-btn').setAttribute('aria-pressed',v);$('snd-hears').hidden=!v;
+  if(v){await ac.resume();nextT=ac.currentTime+.05;step=0;moveDrone(toneIndex(droneIdx));clearInterval(timer);timer=setInterval(schedule,25);applyVol()}
+  else{master.gain.setTargetAtTime(0,ac.currentTime,.15);clearInterval(timer);for(const h of hums.values())endHum(h);hums.clear();setTimeout(()=>{if(!on)ac.suspend()},600)}
+}
+function applyVol(){if(ac&&on)master.gain.setTargetAtTime((+$('snd-vol').value/100)**2*.9,ac.currentTime,.1)}
+
+// ---- gallery hooks ----
+let artEl=null;
+window.pzSound={
+  onImage(el,aw,ah){
+    artEl=el;this._aw=aw;this._ah=ah;pix=null;
+    if(on){sync();prepPixels(el,aw,ah);sync();state=listen();updateHums();moveDrone(toneIndex(droneIdx))}
+  },
+  onDraw(){
+    if(!on)return;sync();
+    if(lastS&&Math.abs(s-lastS)>1e-9)zoomed(lastS);lastS=s;
+    viewChanged();if(flashes.length&&!fxRaf)fxRaf=requestAnimationFrame(drawFx);
+  },
+  async toggle(v){
+    if(v&&!pix&&artEl){sync();prepPixels(artEl,this._aw,this._ah);sync()}
+    await setSound(v);if(v){sync();lastS=s;state=listen();updateHums();showHears(state,$('snd-mood').value)}
+    if(!v){flashes=[];const c=$('snd-fx');c.getContext('2d').clearRect(0,0,c.width,c.height)}
+  },
+  isOn:()=>on
+};
+$('snd-vol').oninput=applyVol;
+$('snd-mode').onchange=()=>{step=Math.floor(step/16)*16;boxPos=0;boxDir=1};
+$('snd-pulse').onclick=()=>{pulseOn=!pulseOn;$('snd-pulse').setAttribute('aria-pressed',pulseOn)};
+$('snd-mood').onchange=()=>{if(ac&&droneVoice){const i=droneIdx;droneIdx=-1;moveDrone(i)}updateHums();if(state)showHears(state,$('snd-mood').value)};
 }
 </script>
 </body></html>
