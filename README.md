@@ -134,6 +134,20 @@ Every commit is checked, and the reason shows in the Actions tab:
 - Git keeps every version forever. Deleting an image removes it from the site but not from the repository's history.
 - GitHub Pages limits: the published site can be up to 1 GB, with a soft limit of 100 GB of bandwidth a month.
 
+## Experimental features
+
+Experimental features are **off by default**. Each visitor can turn them on under ⚙ → Experimental, and the choice is saved in their browser.
+
+**Sound.** Plays the art as music, synthesized live in the browser with no audio files:
+
+- **Solid color areas** hum a warm, pure tone set by their hue.
+- **Detailed areas** (checkers, dots, thin lines) plink. The more intricate the area, the more notes and overtones.
+- **The undertone follows zoom,** stepping between in-tune notes as you pinch.
+- **Music box mode** reads the view like a score, left to right and back. Higher on screen plays higher notes, and the pixels of each sounding shape light up. Zoomed in, every art pixel is read. **Drift mode** plays the colors more loosely, by chance.
+- **Settings:** Mode, Mood (three five-note scales that never clash), Tempo, Volume and an optional Pulse.
+
+Turning Sound on adds a ♪ button to the toolbar. Browsers only allow audio after a tap, so it never starts by itself. On iPhone the ringer switch must be on.
+
 ## Versioning
 
 The site uses [semantic versioning](https://semver.org). The current version is in `VERSION`, and the history is in `CHANGELOG.md`. The ⚙ settings panel shows it, along with the build (the commit it was published from), so you can tell at a glance which version a visitor is seeing.
