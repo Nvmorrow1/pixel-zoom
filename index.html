@@ -178,7 +178,7 @@ main.wrap{padding-top:8px}
   </div>
   <div class="sets" id="sets" role="dialog" aria-label="Viewer settings" hidden>
     <h3>Viewer settings</h3>
-    <label class="row"><span><b>Momentum panning</b><small>Flick to glide, touch to stop. Endless keeps going until an edge.</small></span><input class="tg" type="checkbox" id="s-mom" role="switch"></label>
+    <label class="row"><span><b>Momentum panning</b><small>Flick to glide, touch to stop. Endless settles into a slow drift until an edge.</small></span><input class="tg" type="checkbox" id="s-mom" role="switch"></label>
     <div class="seg" id="s-glide" role="radiogroup" aria-label="Glide length">
       <button role="radio" data-v="short">Short</button><button role="radio" data-v="medium">Medium</button><button role="radio" data-v="long">Long</button><button role="radio" data-v="endless">Endless</button>
     </div>
@@ -464,16 +464,19 @@ function fling(){
   let vx=(last.x-first.x)/dt,vy=(last.y-first.y)/dt;
   const sp=Math.hypot(vx,vy);if(sp<.15)return;
   const MAX=6;if(sp>MAX){vx*=MAX/sp;vy*=MAX/sp}
-  const tau=GLIDE[settings.glide]??GLIDE.medium;let prev=now;
+  const endless=settings.glide==='endless';
+  const tau=endless?GLIDE.medium:(GLIDE[settings.glide]??GLIDE.medium);
+  // Endless: ease down from the flick to a slow drift (4% of the flick speed,
+  // at most 50 px a second) and keep drifting until an edge or a touch.
+  const r=endless?Math.min(.04,.05/Math.hypot(vx,vy)):0;let cx=vx*r,cy=vy*r,prev=now;
   const step=t=>{
     const d=Math.min(48,t-prev);prev=t;
-    const k=tau===Infinity?1:Math.exp(-d/tau);
-    const mx=k===1?vx*d:vx*tau*(1-k),my=k===1?vy*d:vy*tau*(1-k);  // distance covered while slowing
-    vx*=k;vy*=k;
+    const k=Math.exp(-d/tau),nx=cx+(vx-cx)*k,ny=cy+(vy-cy)*k;
+    const mx=(vx+nx)/2*d,my=(vy+ny)/2*d;vx=nx;vy=ny;
     const bx=x,by=y;x+=mx;y+=my;clampPan();
-    if(Math.abs(x-bx-mx)>.5)vx=0;if(Math.abs(y-by-my)>.5)vy=0;  // hit an edge
+    if(Math.abs(x-bx-mx)>.5)vx=cx=0;if(Math.abs(y-by-my)>.5)vy=cy=0;  // hit an edge
     draw();
-    if(Math.hypot(vx,vy)>.01)glideRaf=requestAnimationFrame(step);else glideRaf=0;
+    if(Math.hypot(vx,vy)>(endless?.001:.01))glideRaf=requestAnimationFrame(step);else glideRaf=0;
   };
   glideRaf=requestAnimationFrame(step);
 }
