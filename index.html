@@ -215,8 +215,8 @@ main.wrap{padding-top:8px}
     <label class="row"><span><b>Sound</b><small>Hear the art: solid colors hum, details plink, zoom moves the undertone. Adds a ♪ button to play and stop.</small></span><input class="tg" type="checkbox" id="s-sound" role="switch"></label>
     <div class="snd-ctl" id="snd-ctl" hidden>
       <label>Mode <select id="snd-mode"><option value="box">Music box</option><option value="drift">Drift</option></select></label>
-      <label>Mood <select id="snd-mood"><option value="bright">Bright</option><option value="moody">Moody</option><option value="dreamy">Dreamy</option></select></label>
-      <label>Tempo <input type="range" id="snd-bpm" min="30" max="120" value="75"></label>
+      <label>Mood <select id="snd-mood"><option value="bright">Bright</option><option value="moody">Moody (Phrygian dominant)</option><option value="dreamy">Dreamy</option><option value="dark">Dark (Phrygian, minor)</option></select></label>
+      <label>Tempo <span><span id="snd-bpmv">75</span> BPM</span><input type="range" id="snd-bpm" min="0" max="1000" value="492" aria-describedby="snd-bpmv"></label>
       <label>Volume <input type="range" id="snd-vol" min="0" max="100" value="70"></label>
       <button class="snd-pulse" id="snd-pulse" aria-pressed="false" title="A soft thump on every beat">Pulse</button>
     </div>
@@ -704,9 +704,11 @@ loadGallery();
 /* ======================================================================
    EXPERIMENTAL: SOUND
    Off by default. Turned on in Settings > Experimental. Plays the art as
-   music: solid colors hum, detailed areas plink, zoom moves the undertone,
-   and in Music box mode the view is read like a score with each sounding
-   shape lighting up. Everything is synthesized live in the browser.
+   music over a warm undertone that moves with zoom. In Music box mode a
+   read head sweeps the view one pixel column at a time, like a stylus: the
+   filled heights in each column are a chord, broken-up columns are plucked,
+   and only what changed from the last column is struck (what carries on is
+   held). The column being read lights up. Everything is synthesized live.
    ====================================================================== */
 {
 const $=id=>document.getElementById(id);
@@ -717,12 +719,16 @@ function sync(){const v=api.view();ps=ps||1;s=v.s/ps;x=v.x;y=v.y;cw=v.cw;ch=v.ch
   const fxc=$('snd-fx');if(fxc&&(fxc.width!==Math.round(cw*dpr)||fxc.height!==Math.round(ch*dpr))){fxc.width=Math.round(cw*dpr);fxc.height=Math.round(ch*dpr)}}
 const fitS=()=>fitV;
 /* ---------- listening: what colors are on screen ---------- */
-let pix=null;
+let pix=null,bg=[0,0,0];   // bg: the art's background color (its most common), which stays silent and dark
 function prepPixels(el,aw,ah){
   // analysis copy of the art: full size up to 2048 px on the long side, scaled down beyond that
   ps=Math.min(1,2048/Math.max(aw,ah));W=Math.max(1,Math.round(aw*ps));H=Math.max(1,Math.round(ah*ps));
   try{const c=document.createElement('canvas');c.width=W;c.height=H;const g=c.getContext('2d',{willReadFrequently:true});g.imageSmoothingEnabled=ps<1;g.drawImage(el,0,0,W,H);pix=g.getImageData(0,0,W,H).data}catch(e){pix=null}
+  if(pix){const counts=new Map();for(let o=0;o<pix.length;o+=4*7){const k=pix[o]<<16|pix[o+1]<<8|pix[o+2];counts.set(k,(counts.get(k)||0)+1)}
+    let best=0,bk=0;for(const [k,n] of counts)if(n>best){best=n;bk=k}bg=[bk>>16&255,bk>>8&255,bk&255]}
 }
+// a pixel is "empty" only if it matches the background color (within a hair); dim strokes still count
+const isBg=(r,g,b)=>Math.abs(r-bg[0])+Math.abs(g-bg[1])+Math.abs(b-bg[2])<=12;
 function hsv(r,g,b){r/=255;g/=255;b/=255;const mx=Math.max(r,g,b),mn=Math.min(r,g,b),d=mx-mn;let h=0;
   if(d){h=mx===r?((g-b)/d)%6:mx===g?(b-r)/d+2:(r-g)/d+4;h*=60;if(h<0)h+=360}return{h,s:mx?d/mx:0,v:mx}}
 function listen(){
@@ -736,7 +742,7 @@ function listen(){
     const px=Math.min(W-1,Math.floor(x0+(i+.5)*(x1-x0)/N)),py=Math.min(H-1,Math.floor(y0+(j+.5)*(y1-y0)/N)),o=(py*W+px)*4;
     const r=pix[o],g=pix[o+1],b=pix[o+2],key=(r>>4)<<8|(g>>4)<<4|(b>>4);
     if(prev>=0&&key!==prev)edges++;prev=key;total++;rowKeys[i]=key;
-    const c=hsv(r,g,b);if(c.v<.14){dark++;continue}
+    const c=hsv(r,g,b);if(isBg(r,g,b)){dark++;continue}
     // hue bands (or "gray") become voices; light and dark of one hue share a voice
     const band=c.s<.1?'g'+(c.v>.7?2:c.v>.4?1:0):'h'+Math.floor(((c.h+15)%360)/30);
     let G=groups.get(band);if(!G){G={n:0,r:0,g:0,b:0,s:0,v:0,cx:0,edge:0,colY:new Float32Array(8),colN:new Uint16Array(8)};groups.set(band,G)}
@@ -751,8 +757,9 @@ function listen(){
   return{voices:list,dark:dark/total,detail:edges/total,zoom:s/fitS()};
 }
 
+
 /* ---------- music: one pentatonic scale, so nothing clashes ---------- */
-const MOODS={bright:{root:57,steps:[0,2,4,7,9]},moody:{root:57,steps:[0,3,5,7,10]},dreamy:{root:57,steps:[0,2,4,6,9]}};
+const MOODS={bright:{root:57,steps:[0,2,4,7,9]},moody:{root:57,steps:[0,1,4,5,7,8,10],pins:[0,1,4,7,8],under:[0,4,7,10],tension:[1],color:[4,10],degrees:9,fine:10,bars:2,plinks:6,ring:1.5,strike:.7,waver:true,space:.75},dark:{root:57,steps:[0,1,3,5,7,8,10],under:[0,3,7,10],tension:[1],color:[3,10],shift:-12,shade:.62,strike:.6,ring:1.5,under_gain:1.5},dreamy:{root:57,steps:[0,2,4,6,9]}};
 const NAMES=['C','C♯','D','D♯','E','F','F♯','G','G♯','A','A♯','B'];
 const hz=m=>440*2**((m-69)/12),nm=m=>NAMES[m%12]+(Math.floor(m/12)-1);
 function noteFor(v,mood){
@@ -788,9 +795,9 @@ function setupAudio(){
   // change can crossfade between two in-tune tones instead of sliding through others.
   droneGain=ac.createGain();droneGain.gain.value=0;
   droneLP=ac.createBiquadFilter();droneLP.type='lowpass';droneLP.frequency.value=480;
-  droneLP.connect(droneGain);droneGain.connect(filt);
+  underBus=ac.createGain();underBus.connect(filt);droneLP.connect(droneGain);droneGain.connect(underBus);
   droneIdx=toneIndex(-1);droneVoice=startDrone(droneTone(droneIdx),0);
-  const z=Math.min(1,Math.log2(s/fitS()+1)/5);filt.frequency.value=1400+z*6000;droneLP.frequency.value=420+z*700;
+  const z=Math.min(1,Math.log2(s/fitS()+1)/5);filt.frequency.value=(1400+z*6000)*(MOODS[$('snd-mood').value].shade||1);droneLP.frequency.value=420+z*700;
 }
 function blip(t,midi,dur,vol,wave,pan,bright){
   const o=ac.createOscillator(),g=ac.createGain(),p=ac.createStereoPanner?ac.createStereoPanner():null,lp=ac.createBiquadFilter();
@@ -815,13 +822,14 @@ const complexity=v=>Math.min(1,Math.max(0,(v.texture-.12)/.6));
 const isHum=v=>v.texture<.22&&v.share>.02;
 function scaleIndex(m,M){const pc=(m-M.root+120)%12,ix=M.steps.indexOf(pc);return ix<0?0:ix}
 function fromIndex(k,base,M){
-  const oct=base-((base-M.root+120)%12);let m=oct+M.steps[((k%5)+5)%5]+12*Math.floor(k/5);
+  const n=M.steps.length,oct=base-((base-M.root+120)%12);let m=oct+M.steps[((k%n)+n)%n]+12*Math.floor(k/n);
   while(m>M.root+31)m-=12;while(m<M.root-3)m+=12;return m;
 }
 function humNote(v,mood){
-  const M=MOODS[mood];
+  // hums only use the mood's undertone notes (for Moody: A C E G), so they never rub against the root
+  const M=MOODS[mood],u=M.under||M.steps;
   if(v.k[0]==='g')return v.val>.7?M.root+12:M.root-5;
-  const deg=Math.floor(v.hue/360*5)%5;return M.root-12+M.steps[deg]+(v.val>.75?12:0);
+  const n=u.length,deg=Math.floor(v.hue/360*n)%n;return M.root-12+u[deg]+(v.val>.75?12:0);
 }
 /* ---- MUSIC BOX mode: the visible picture is the score ----
    A playhead sweeps across the view, left to right then back.
@@ -847,52 +855,151 @@ function cell(G,c,r){
   if(c<0||c>=G.cols||r<0||r>=G.rows)return null;
   const px=G.ax(c),py=G.ay(r);if(px<0||py<0||px>=W||py>=H)return null;
   const o=(py*W+px)*4,rr=pix[o],gg=pix[o+1],bb=pix[o+2],c2=hsv(rr,gg,bb);
-  if(c2.v<.14)return null;
+  if(isBg(rr,gg,bb))return null;
   const k=c2.s<.1?'g'+(c2.v>.7?2:c2.v>.4?1:0):'h'+Math.floor(((c2.h+15)%360)/30);
   return{k,hue:k[0]==='h'?(+k.slice(1))*30:0,sat:c2.s,val:c2.v,key:(rr>>4)<<8|(gg>>4)<<4|(bb>>4),rgb:Math.min(255,rr+40)+','+Math.min(255,gg+40)+','+Math.min(255,bb+40)};
 }
 const jitter=(a,b)=>{let h=(a*73856093^b*19349663)>>>0;h=Math.imul(h^(h>>>13),1274126177);return((h^(h>>>16))>>>0)/4294967295};
 let boxPos=0,boxDir=1;
+/* The sweep keeps reading the area it was on while you pan or zoom, so it doesn't jump
+   around under your fingers. Once the view has been still for a moment, it moves over to
+   the new view, carrying on from the same spot in the art (or from the edge, if that spot
+   is now off screen). */
+let frame=null,viewSig='',viewChangedAt=0;
+const SETTLE=.3;   // seconds of stillness before the sweep adopts a new view
+function noteViewChange(){const sig=Math.round(x)+','+Math.round(y)+','+s.toFixed(5);if(sig!==viewSig){viewSig=sig;viewChangedAt=performance.now()}}
 function musicBox(t,stepNo,sixteenth,mood){
   if(!pix)return;
-  const vb=viewBox();if(vb.x1<=vb.x0||vb.y1<=vb.y0)return;
-  const G=grid(vb),per=G.cols>96?2:1;                   // wide grids read two columns per step so a pass stays about 4 bars
+  const moving=performance.now()-viewChangedAt<SETTLE*1000;
+  if(!frame||(!moving&&frame.sig!==viewSig)){
+    const vb=viewBox();if(vb.x1<=vb.x0||vb.y1<=vb.y0){prevBands=new Map();releaseHolds(t);return}
+    const G=grid(vb);
+    if(frame){                                          // continue from the same art column if it's still in view
+      const ax=frame.G.ax(Math.min(boxPos,frame.G.cols-1));let c=0;while(c<G.cols-1&&G.ax(c)<ax)c++;
+      boxPos=(ax<G.ax(0)||ax>G.ax(G.cols-1))?(boxDir>0?0:G.cols-1):c;
+    }
+    frame={G,sig:viewSig};prevBands=new Map();releaseHolds(t);
+  }
+  const G=frame.G,per=G.cols>96?2:1;                   // wide grids read two columns per step so a pass stays about 4 bars
   if(boxPos>=G.cols){boxPos=G.cols-1;boxDir=-1}
   for(let q=0;q<per;q++){
     playColumn(t+q*sixteenth/per,G,boxPos,boxDir,sixteenth,mood);
     boxPos+=boxDir;if(boxPos>=G.cols){boxPos=G.cols-1;boxDir=-1}else if(boxPos<0){boxPos=0;boxDir=1}
   }
 }
+/* ---- MUSIC BOX: the sweep is a read head ----
+   Like a stylus, it reads its whole column at once, the same way everywhere, no matter
+   what shape the column belongs to. From that one reading it gets three things:
+   1. WHICH HEIGHTS ARE FILLED: the column is split into height bands; each filled band is a
+      note (higher = higher, stacked a scale-third apart so any column is a chord, never a
+      smear). Color nudges each note.
+   2. HOW BROKEN UP IT IS (how many separate runs): one or two runs ring warm and sustained;
+      many short runs are plucked, strummed upward.
+   3. WHAT CHANGED since the last column, pixel for pixel: bands whose pixels are new,
+      moved or changed color are struck; bands that carry on unchanged are held as one long note. Bands that carry on keep ringing; an unchanged column just sustains.
+   A maze wall and a block edge read the same; empty columns are silent. */
+const BANDS=16,MAXNOTES=6;   // holds share the same cap
+let prevBands=new Map(),barEnds=new Map();
+const sweepPan=(c,G)=>(c/Math.max(1,G.cols-1))*1.9-.95;   // the sweep travels from far left to far right
+const lit=(ix,iy)=>{if(ix<0||iy<0||ix>=W||iy>=H)return false;const o=(iy*W+ix)*4;return!isBg(pix[o],pix[o+1],pix[o+2])};
+function readColumn(pts,cols,y0,y1){
+  const span=Math.max(1,y1-y0),per=span/BANDS,b=[];for(let i=0;i<BANDS;i++)b.push({n:0,r:0,g:0,bl:0,px:new Set()});
+  let segs=0,longest=0,run=0,last=-9;
+  for(let k=0,n=0;k<pts.length;k+=2,n++){
+    const py=pts[k+1],i=Math.min(BANDS-1,Math.max(0,Math.floor((1-(py-y0+.5)/span)*BANDS))),v=cols[n].split(',').map(Number);
+    b[i].px.add(py);b[i].n++;b[i].r+=v[0];b[i].g+=v[1];b[i].bl+=v[2];
+    if(py===last+1)run++;else{segs++;run=1}longest=Math.max(longest,run);last=py;
+  }
+  const bands=new Map();
+  b.forEach((B,i)=>{if(!B.n)return;const fill=B.n/Math.max(1,per);   // even one pixel counts: thin lines are notes too
+    const rgb=Math.round(B.r/B.n)+','+Math.round(B.g/B.n)+','+Math.round(B.bl/B.n);
+    bands.set(i,{fill:Math.min(1,fill),rgb,hue:hueStep(rgb),px:B.px})});
+  return{bands,segs,longest,span};
+}
+const hueStep=rgb=>{const v=rgb.split(',').map(Number),h=hsv(v[0],v[1],v[2]);return h.s<.15?0:[0,1,2,1,0,2][Math.floor(h.h/60)%6]};   // reds 0, yellows 2, greens 1, blues 2...
+const tone=rgb=>{const v=rgb.split(',').map(Number),mx=Math.max(...v),mn=Math.min(...v);return{sat:mx?(mx-mn)/mx:0,val:mx/255}};
+/* HOLDS: a band that carries on from column to column (a horizontal line, the inside of a
+   block) is one long note: struck once, then held steady while the band continues, released
+   when it ends or changes. Nothing that keeps changing (checkers, diagonals) ever holds. */
+let holds=new Map();
+function startHold(t,i,midi,vol,pan,val){
+  const f=hz(midi),g=ac.createGain(),lp=ac.createBiquadFilter(),p=ac.createStereoPanner?ac.createStereoPanner():null;
+  lp.type='lowpass';lp.frequency.value=Math.min(3500,f*(2.5+val*2));
+  g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(vol,t+.12);
+  const os=[[f,'sine',1],[f*1.003,'triangle',.45]].map(([fr,ty,a])=>{const o=ac.createOscillator(),og=ac.createGain();o.type=ty;o.frequency.value=fr;og.gain.value=a;o.connect(og);og.connect(lp);o.start(t);return o});
+  if(MOODS[$('snd-mood').value].waver){const l=ac.createOscillator(),lg=ac.createGain();l.frequency.value=4.2;lg.gain.value=f*.004;l.connect(lg);os.forEach(o=>lg.connect(o.frequency));l.start(t);os.push(l)}
+  lp.connect(g);if(p){p.pan.value=pan;g.connect(p);p.connect(filt)}else g.connect(filt);
+  holds.set(i,{g,os,midi,p});
+}
+function moveHold(h,t,pan){if(h.p)h.p.pan.setTargetAtTime(pan,t,.1)}
+function endHold(i,t){const h=holds.get(i);if(!h)return;holds.delete(i);h.g.gain.cancelScheduledValues(t);h.g.gain.setTargetAtTime(0,Math.max(t,ac.currentTime),.18);h.os.forEach(o=>o.stop(Math.max(t,ac.currentTime)+1.5))}
+function releaseHolds(t){for(const i of[...holds.keys()])endHold(i,t??(ac?ac.currentTime:0))}
 function playColumn(t,G,c,dir,sixteenth,mood){
-  const M=MOODS[mood],hum=new Set(state?state.voices.filter(isHum).map(v=>v.k):[]);
-  const col=[];let changes=0,prevK=null;
-  for(let r=0;r<G.rows;r++){const q=cell(G,c,r);col.push(q);const kk=q?q.key:-1;if(prevK!==null&&kk!==prevK)changes++;prevK=kk}
-  const busy=Math.min(1,changes/(G.rows/6));
-  scanCol(t,G,c,col);
-  // find every shape that starts in this column
-  const starts=[];
-  for(let r=0;r<G.rows;r++){
-    const q=col[r];if(!q)continue;
-    if(r>0&&col[r-1]&&col[r-1].key===q.key)continue;                   // one note per vertical run: its top edge
-    let backRun=0;while(backRun<12){const b=cell(G,c-dir*(backRun+1),r);if(!b||b.key!==q.key)break;backRun++}
-    if(backRun>0&&backRun<12)continue;                                 // still ringing from a start just behind; long lines sound again every 12 columns
-    let vrun=1;while(r+vrun<G.rows&&col[r+vrun]&&col[r+vrun].key===q.key)vrun++;
-    if(hum.has(q.k)&&vrun>G.rows*.35)continue;                         // big solid area: it hums instead
-    let run=1;while(run<12){const a=cell(G,c+dir*run,r);if(!a||a.key!==q.key)break;run++}
-    starts.push({r,q,vrun,run});
+  const M=MOODS[mood],col=[];for(let r=0;r<G.rows;r++)col.push(cell(G,c,r));
+  const {pts,cols,y0,y1}=scanCol(t,G,c,col);
+  if(!pts.length){prevBands=new Map();releaseHolds(t);return}
+  const R=readColumn(pts,cols,y0,y1);if(!R.bands.size){prevBands=new Map();releaseHolds(t);return}
+  const stepDur=sixteenth/(G.cols>96?2:1),shift=M.shift||0,MP=M.pins?{...M,steps:M.pins}:M;
+  const pitch=(i,B)=>fromIndex(Math.round(i*1.5)-6+B.hue,M.root,MP)+shift;   // 16 bands, about three octaves top to bottom
+  const under=[droneMidi,...[...hums.values()].map(h=>h.midi)],played=new Set();   // muted undertones don't veto notes
+  const rub=(m,p)=>{const d=((m-p)%12+12)%12;return d===1||d===11};
+  const okNote=m=>{const sig=(M.tension||[]).includes(((m-M.root)%12+12)%12);return![...played].some(p=>rub(m,p))&&(sig||!under.some(p=>rub(m,p)))};
+  // 2. articulation from how broken up the column is
+  const frag=Math.min(1,(R.segs-1)/5);                                  // 0 = one solid run, 1 = six or more pieces
+  const plucked=frag>.35,tall=R.longest>=R.span*.4;
+  // 3. strike what changed; what carries on is held
+  const strike=[],pan=sweepPan(c,G);
+  for(const[i,B]of R.bands){
+    const P=prevBands.get(i);let diff=1;if(P){let same=0;for(const y of B.px)if(P.px.has(y))same++;diff=1-same/Math.max(B.px.size,P.px.size)}
+    const isNew=!P||P.hue!==B.hue||diff>=.5;   // new, recolored, or its pixels moved (a diagonal step, a checker flip)
+    if(isNew){endHold(i,t);strike.push([i,B,1]);continue}
+    const m=pitch(i,B),h=holds.get(i);       // carried on: hold it
+    if(h&&h.midi===m){moveHold(h,t,pan);continue}
+    if(h)endHold(i,t);
+    if(holds.size<MAXNOTES&&okNote(m)){played.add(m);const tn=tone(B.rgb);startHold(t,i,m,(.065+.025*B.fill)/Math.sqrt(Math.max(1,R.bands.size/2)),pan,tn.val)}
   }
-  if(!starts.length)return;
-  // up to 10 notes per column; crowded columns play each note softer so dense areas shimmer
-  const pickN=starts.length>10?starts.filter((_,n)=>n%Math.ceil(starts.length/10)===0):starts;
-  const soft=1/Math.sqrt(Math.max(1,pickN.length/2));
-  for(const {r,q,vrun,run} of pickN){
-    const k=Math.round((1-(r+vrun/2)/(G.rows-1))*14)-3,base=M.root+12;
-    let m=fromIndex(k,base,M);if(q.k==='g2'&&m+12<=M.root+31)m+=12;
-    const j=jitter(G.ax(c)*7+1,G.ay(r));
-    const dur=sixteenth*(1.2+Math.min(run,8)*1.1);
-    flash(t,G,c,r,run,dir,vrun,q.key,q.rgb,dur);
-    plink(family({k:q.k,hue:q.hue,val:q.val}),t+(j-.5)*.012,m,dur,(.05+.03*Math.min(1,vrun/4))*(.9+j*.2)*soft,(c/(G.cols-1))*1.6-.8,Math.max(busy,q.sat*.6));
-  }
+  for(const i of[...holds.keys()])if(!R.bands.has(i))endHold(i,t);   // bands that ended let go
+  prevBands=R.bands;
+  if(!strike.length)return;                                             // unchanged column: it just sustains
+  strike.sort((a,b)=>a[0]-b[0]);                                        // strum bottom to top
+  const pick=strike.length>MAXNOTES?strike.filter((_,k)=>k%Math.ceil(strike.length/MAXNOTES)===0):strike;
+  const soft=1/Math.sqrt(pick.length);
+  const gap=plucked?Math.min(.03,stepDur*.7/pick.length):.012;
+  const ring=plucked?Math.max(.18,Math.min(.6,stepDur*2.5)):Math.min(3.2,Math.max(.6,stepDur*6));
+  pick.forEach(([i,B,acc],k)=>{
+    const m=pitch(i,B);if(!okNote(m))return;played.add(m);
+    const tn=tone(B.rgb),vol=(.055+.02*B.fill)*soft*acc,at=t+k*gap;
+    if(plucked)tine(at,m+12,ring,vol*1.1,pan,Math.max(.5,tn.sat),Math.max(.5,tn.val));
+    else bar(at,m,ring,vol*1.3,pan,tn.sat,tn.val,tall&&k===0);
+    barEnds.set(i,t+ring*.85);
+  });
+}
+/* a fuller, softer note for solid runs: round body, gentle attack, the octave below for tall bars */
+function bar(t,midi,len,vol,pan,sat,val,tall){vol*=1.5;
+  const MD=MOODS[$('snd-mood').value];len*=MD.ring||1;
+  const f=hz(midi),out=ac.createGain(),p=ac.createStereoPanner?ac.createStereoPanner():null,lp=ac.createBiquadFilter();
+  lp.type='lowpass';lp.frequency.value=Math.min(5000,f*(3+val*3));
+  if(p){p.pan.value=pan;out.connect(p);p.connect(filt)}else out.connect(filt);lp.connect(out);
+  const voice=(freq,amp,type)=>{const o=ac.createOscillator(),g=ac.createGain();o.type=type;o.frequency.value=freq;
+    g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(vol*amp,t+.03);g.gain.setTargetAtTime(0,t+.03,len/3.5);
+    o.connect(g);g.connect(lp);o.start(t);o.stop(t+len*1.6)};
+  voice(f,1,'sine');voice(f*1.003,.6,'triangle');
+  if(MD.waver){const l=ac.createOscillator(),lg=ac.createGain();l.frequency.value=4.2;lg.gain.value=f*.005;l.connect(lg);lg.connect(lp.frequency);l.start(t);l.stop(t+len*1.6)}
+  if(tall)voice(f/2,.7,'sine');
+  if(sat>.5)voice(f*2,.18,'sine');
+}
+/* music-box tine: a pure tone with a bright, slightly metallic strike that falls away fast */
+function tine(t,midi,len,vol,pan,sat,val){vol*=1.6;
+  const MD=MOODS[$('snd-mood').value],st=MD.strike??1;len*=MD.ring||1;
+  const f=hz(midi),out=ac.createGain(),p=ac.createStereoPanner?ac.createStereoPanner():null;
+  if(p){p.pan.value=pan;out.connect(p);p.connect(filt)}else out.connect(filt);
+  const part=(mult,amp,dec)=>{const o=ac.createOscillator(),g=ac.createGain();o.type='sine';o.frequency.value=f*mult;
+    if(MD.waver&&mult===1){const l=ac.createOscillator(),lg=ac.createGain();l.frequency.value=4.6;lg.gain.value=f*.006;l.connect(lg);lg.connect(o.frequency);l.start(t);l.stop(t+dec+.05)}
+    g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(vol*amp,t+.003);g.gain.exponentialRampToValueAtTime(.0005,t+dec);
+    o.connect(g);g.connect(out);o.start(t);o.stop(t+dec+.05)};
+  part(1,1,len);                         // the note
+  part(2,(.22+.2*val)*st,len*.45);       // brighter colors ring a little brighter
+  part(5.04,(.14+.18*sat)*st,.09);       // the metallic strike; vivid colors strike harder (Dark keeps it soft)
 }
 /* ---- light, locked to the sound ----
    Everything visual is timed from the audio clock (not timers), checked every frame,
@@ -906,58 +1013,107 @@ function playColumn(t,G,c,dir,sixteenth,mood){
 const fx=$('snd-fx'),fctx=fx.getContext('2d');let flashes=[],pending=[],scans=[],fxRaf=0;
 const keyAt=(ix,iy)=>{const o=(iy*W+ix)*4;return(pix[o]>>4)<<8|(pix[o+1]>>4)<<4|(pix[o+2]>>4)};
 const audioNow=()=>ac?ac.currentTime-(ac.outputLatency||ac.baseLatency||0):0;   // when sound is actually heard
+/* Only real, connected art pixels light up. A sounding shape is found by flood-filling
+   from the exact pixel that was read, through touching pixels of the same color, so
+   neighbors of a different color (or the same color but not touching) stay dark. */
+function fill(sx,sy,key,bx0,bx1,by0,by1,cap,out){
+  bx0=Math.max(0,Math.floor(bx0));by0=Math.max(0,Math.floor(by0));bx1=Math.min(W,Math.ceil(bx1));by1=Math.min(H,Math.ceil(by1));
+  if(sx<bx0||sx>=bx1||sy<by0||sy>=by1||keyAt(sx,sy)!==key)return out;
+  const seen=new Set(),stack=[sx,sy];
+  while(stack.length&&out.length<cap*2){
+    const yy=stack.pop(),xx=stack.pop(),id=yy*W+xx;if(seen.has(id))continue;seen.add(id);
+    if(xx<bx0||xx>=bx1||yy<by0||yy>=by1||keyAt(xx,yy)!==key)continue;
+    out.push(xx,yy);stack.push(xx+1,yy,xx-1,yy,xx,yy+1,xx,yy-1);
+  }
+  return out;
+}
 function flash(t,G,c,r,run,dir,vrun,key,rgb,dur){
-  const pick=(ax0,ax1,ay0,ay1,cap)=>{const out=[];
-    for(let iy=Math.max(0,Math.floor(ay0));iy<Math.min(H,Math.ceil(ay1))&&out.length<cap;iy++)
-      for(let ix=Math.max(0,Math.floor(ax0));ix<Math.min(W,Math.ceil(ax1))&&out.length<cap;ix++)
-        if(keyAt(ix,iy)===key)out.push(ix,iy);
-    return out};
   const cx0=G.x0+c*G.cw,y0=G.y0+r*G.rh,y1=y0+vrun*G.rh,lo=Math.min(c,c+dir*(run-1)),hi=Math.max(c,c+dir*(run-1));
-  const f={hot:pick(cx0,cx0+G.cw,y0,y1,1200),trail:run>1?pick(G.x0+lo*G.cw,G.x0+(hi+1)*G.cw,y0,y1,2400):[],rgb,ring:Math.max(.15,dur),t};
-  if(!f.hot.length)f.hot=[G.ax(c),G.ay(r)];
-  pending.push(f);startFx();
+  const ax=G.ax(c),hot=[];for(let i=0;i<vrun;i++)fill(ax,G.ay(r+i),key,ax,ax+1,y0,y1,1500,hot);      // the shape at the read point, in that one pixel column
+  const trail=[];
+  pending.push({hot:hot.length?hot:[G.ax(c),G.ay(r)],trail,rgb,ring:Math.max(.15,dur),t});startFx();
+}
+/* ---- THE COLUMN SINGS ----
+   The column the reader is on is played like a spectrogram: every colored pixel in it is
+   a tone, its height on screen picks the note (always on the scale), and how much of that
+   height band is lit sets how loud. So the lit column you see is the chord you hear:
+   busy patterns make chords that change on every step, stripes hold steady chords,
+   dots flicker single notes, and empty columns go quiet. Each note's tone color comes
+   from the color of the pixels that light it. */
+const BANK=20;let bank=[],bankOut=null;
+function bankMidi(i){const M=MOODS[$('snd-mood').value];return fromIndex(i-5,M.root,M)}    // 20 scale notes, about four octaves, low to high
+function setupBank(){
+  bankOut=ac.createGain();bankOut.gain.value=1;const lp=ac.createBiquadFilter();lp.type='lowpass';lp.frequency.value=3800;
+  bankOut.connect(lp);lp.connect(filt);
+  for(let i=0;i<BANK;i++){
+    const f=hz(bankMidi(i)),o=ac.createOscillator(),o2=ac.createOscillator(),g2=ac.createGain(),g=ac.createGain();
+    o.type='triangle';o2.type='square';o.frequency.value=f;o2.frequency.value=f;g2.gain.value=0;g.gain.value=0;
+    o.connect(g);o2.connect(g2);g2.connect(g);g.connect(bankOut);o.start();o2.start();
+    bank.push({o,o2,g,g2});
+  }
+}
+function retuneBank(){if(!ac)return;const T=ac.currentTime;bank.forEach((b,i)=>{const f=hz(bankMidi(i));b.o.frequency.setTargetAtTime(f,T,.05);b.o2.frequency.setTargetAtTime(f,T,.05)})}
+function singColumn(t,pts,cols,y0,y1){
+  if(!bank.length)return;
+  const w=new Float32Array(BANK),sat=new Float32Array(BANK),span=Math.max(1,y1-y0),perBin=span/BANK;
+  for(let k=0,n=0;k<pts.length;k+=2,n++){
+    const b=Math.min(BANK-1,Math.max(0,Math.floor((1-(pts[k+1]-y0+.5)/span)*BANK)));   // higher on screen = higher note
+    const c=cols[n].split(',').map(Number),mx=Math.max(...c),mn=Math.min(...c);
+    w[b]+=mx/255;sat[b]+=mx?(mx-mn)/mx:0;
+  }
+  let active=0;for(let b=0;b<BANK;b++)if(w[b]>0)active++;
+  const norm=active?1/Math.sqrt(active):0;
+  for(let b=0;b<BANK;b++){
+    const fill=Math.min(1,w[b]/Math.max(1,perBin)),amp=w[b]>0?(.25+.75*Math.sqrt(fill))*.06*norm:0,sq=w[b]>0?Math.min(1,sat[b]/Math.max(1,w[b]*1.2)):0;
+    bank[b].g.gain.setTargetAtTime(amp,t,.012);bank[b].g2.gain.setTargetAtTime(sq*.35,t,.012);   // vivid colors buzz a little; pale ones stay round
+  }
+}
+function silenceBank(t){bank.forEach(b=>b.g.gain.setTargetAtTime(0,t,.05))}
+function lightBox(t,G,c,r,run,dir,vrun,key,rgb,dur){
+  const lo=Math.min(c,c+dir*(run-1)),hi=Math.max(c,c+dir*(run-1)),y0=G.y0+r*G.rh,y1=y0+vrun*G.rh;
+  const px=fill(G.ax(c),G.ay(r),key,G.x0+lo*G.cw,G.x0+(hi+1)*G.cw,y0,y1,4000,[]);
+  pending.push({hot:px.length?px:[G.ax(c),G.ay(r)],trail:[],rgb,ring:Math.max(.08,dur),hold:Math.max(.08,dur),t});startFx();
 }
 function scanCol(t,G,c,col){
-  // remember this column's colored cells, to light them as the scan passes
-  const cells=[];for(let r=0;r<col.length;r++)if(col[r])cells.push(r,col[r].rgb);
-  scans.push({t,x:G.x0+c*G.cw,w:G.cw,y0:G.y0,rh:G.rh,cells});
-  if(scans.length>400)scans.splice(0,scans.length-400);
+  // the exact colored art pixels in the strip being read (never the black around them)
+  const x0=G.ax(c),x1=x0+1,
+        y0=Math.max(0,Math.floor(G.y0)),y1=Math.min(H,Math.ceil(G.y0+G.rows*G.rh)),pts=[],cols=[];
+  for(let iy=y0;iy<y1&&pts.length<8000;iy++)for(let ix=x0;ix<x1;ix++){
+    const o=(iy*W+ix)*4,rr=pix[o],gg=pix[o+1],bb=pix[o+2];if(isBg(rr,gg,bb))continue;
+    pts.push(ix,iy);cols.push(Math.min(255,rr+40)+','+Math.min(255,gg+40)+','+Math.min(255,bb+40));
+  }
+  scans.push({t,pts,cols,x:x0,y0,y1});if(scans.length>400)scans.splice(0,scans.length-400);
   startFx();
+  return{pts,cols,y0,y1};
 }
 function startFx(){if(!fxRaf)fxRaf=requestAnimationFrame(drawFx)}
+/* pixel-exact light: each lit art pixel is redrawn as a square snapped to the screen's
+   pixel grid, in its own color pushed toward white. No glow, no blur, no partial pixels:
+   it reads as the pixel itself getting brighter. */
+const boost=(rgb,k)=>{const v=rgb.split(',').map(Number),mx=Math.max(...v),kk=mx<90?Math.max(k,.35):k;return v.map(c=>Math.round(c+(255-c)*kk)).join(',')};
+const HIT=.11;  // how long a sounding shape stays lit, in seconds
 function drawFx(){
-  fxRaf=0;sync();
+  fxRaf=0;
   fctx.setTransform(1,0,0,1,0,0);fctx.clearRect(0,0,fx.width,fx.height);
-  const now=audioNow(),S=s*dpr,ox=x*dpr,oy=y*dpr,px1=Math.max(1,S);
-  fctx.globalCompositeOperation='lighter';
-  // scan: interpolate the glow between the two most recent column readings, for smooth motion
-  scans=scans.filter(q=>now-q.t<.6);
-  let a=null,b=null;for(const q of scans){if(q.t<=now)a=q;else if(!b){b=q;break}}
-  if(a){
-    let gx=a.x+a.w/2,gw=a.w;
-    if(b&&b.t>a.t){const k=Math.min(1,(now-a.t)/(b.t-a.t));gx+= (b.x+b.w/2-gx)*k}
-    const sx=ox+gx*S,half=Math.max(6*dpr,gw*S*1.5),grad=fctx.createLinearGradient(sx-half,0,sx+half,0);
-    grad.addColorStop(0,'rgba(255,255,255,0)');grad.addColorStop(.5,'rgba(255,255,255,.07)');grad.addColorStop(1,'rgba(255,255,255,0)');
-    fctx.fillStyle=grad;fctx.fillRect(sx-half,0,half*2,fx.height);
-  }
-  for(const q of scans){                                   // every colored cell lights as the scan passes
-    const age=now-q.t;if(age<0)continue;const e=Math.exp(-age/.12);if(e<.03)continue;
-    const cx=ox+q.x*S,cwid=Math.max(1,q.w*S),rh=Math.max(1,q.rh*S);
-    for(let k=0;k<q.cells.length;k+=2){fctx.fillStyle=`rgba(${q.cells[k+1]},${.32*e})`;fctx.fillRect(cx,oy+(q.y0+q.cells[k]*q.rh)*S,cwid,rh)}
-  }
-  // hits: start exactly when heard
+  const now=audioNow(),S=s*dpr,ox=x*dpr,oy=y*dpr;
+  const sq=(ix,iy,iw,ih)=>{const x0=Math.round(ox+ix*S),y0=Math.round(oy+iy*S);fctx.fillRect(x0,y0,Math.max(1,Math.round(ox+(ix+iw)*S)-x0),Math.max(1,Math.round(oy+(iy+ih)*S)-y0))};
+  // On/off, no fades: only the column being read right now is lifted, and a sounding
+  // shape is fully lit for a moment and then simply off again.
+  // the current column stays lit until the next one takes over (even at very slow tempos);
+  // through each step the next column fades in and the current one eases
+  // off, so the sweep reads as steady motion while every lit pixel stays an exact square
+  let ci=-1;for(let i=0;i<scans.length;i++)if(scans[i].t<=now)ci=i;
+  if(ci>0)scans.splice(0,ci-1);ci=Math.min(ci,1);
+  const cur=ci>=0?scans[ci]:null,nxt=cur?scans[ci+1]:scans[0];
+  const k=cur&&nxt&&nxt.t>cur.t?Math.max(0,Math.min(1,(now-cur.t)/(nxt.t-cur.t))):0,blend=Math.max(0,(k-.15)/.85);
+  const paint=(q,a)=>{if(!q||a<=.01)return;
+    // a faint shade down the whole column, so you can see the sweep cross empty areas too
+    fctx.fillStyle=`rgba(255,255,255,${.07*a})`;sq(q.x,q.y0,1,q.y1-q.y0);
+    for(let j=0,n=0;j<q.pts.length;j+=2,n++){fctx.fillStyle=`rgba(${boost(q.cols[n],.55)},${a})`;sq(q.pts[j],q.pts[j+1],1,1)}};
+  paint(cur,1-blend*.65);paint(nxt&&cur?nxt:null,blend*.8);
   for(let i=pending.length-1;i>=0;i--)if(pending[i].t<=now){flashes.push(pending[i]);pending.splice(i,1)}
-  flashes=flashes.filter(f=>now-f.t<Math.max(.4,f.ring));
-  for(const f of flashes){
-    const age=now-f.t,hot=Math.exp(-age/.09),ring=Math.max(0,1-age/f.ring)*.35;
-    if(f.trail.length&&ring>.02){fctx.fillStyle=`rgba(${f.rgb},${ring})`;for(let k=0;k<f.trail.length;k+=2)fctx.fillRect(ox+f.trail[k]*S,oy+f.trail[k+1]*S,px1,px1)}
-    if(hot>.02){
-      fctx.fillStyle=`rgba(${f.rgb},${.95*hot})`;for(let k=0;k<f.hot.length;k+=2)fctx.fillRect(ox+f.hot[k]*S,oy+f.hot[k+1]*S,px1,px1);
-      fctx.fillStyle=`rgba(255,255,255,${.6*hot})`;for(let k=0;k<f.hot.length;k+=2)fctx.fillRect(ox+f.hot[k]*S,oy+f.hot[k+1]*S,px1,px1);
-      const g=Math.max(2,S*.5);fctx.fillStyle=`rgba(${f.rgb},${.25*hot})`;for(let k=0;k<f.hot.length;k+=2)fctx.fillRect(ox+f.hot[k]*S-g,oy+f.hot[k+1]*S-g,px1+2*g,px1+2*g);
-    }
-  }
-  fctx.globalCompositeOperation='source-over';
+  flashes=flashes.filter(f=>now-f.t<(f.hold||HIT));
+  for(const f of flashes){fctx.fillStyle=`rgb(${boost(f.rgb,.6)})`;for(let k=0;k<f.hot.length;k+=2)sq(f.hot[k],f.hot[k+1],1,1)}
   if(on&&(scans.length||pending.length||flashes.length))fxRaf=requestAnimationFrame(drawFx);
 }
 const hums=new Map();  // key -> {o1,o2,g,p,midi}
@@ -965,7 +1121,7 @@ function startHum(v,midi){
   const T=ac.currentTime,f=hz(midi),o1=ac.createOscillator(),o2=ac.createOscillator(),lp=ac.createBiquadFilter(),g=ac.createGain(),p=ac.createStereoPanner?ac.createStereoPanner():null;
   o1.type='sine';o2.type='sine';o1.frequency.value=f;o2.frequency.value=f*1.003;lp.type='lowpass';lp.frequency.value=f*2.2;
   g.gain.value=0;o1.connect(lp);o2.connect(lp);lp.connect(g);
-  if(p){p.pan.value=v.pan*.5;g.connect(p);p.connect(filt)}else g.connect(filt);
+  if(p){p.pan.value=v.pan*.5;g.connect(p);p.connect(underBus)}else g.connect(underBus);
   o1.start();o2.start();return{o1,o2,g,p,midi};
 }
 function endHum(h){const T=ac.currentTime;h.g.gain.cancelScheduledValues(T);h.g.gain.setTargetAtTime(0,T,.35);h.o1.stop(T+3);h.o2.stop(T+3)}
@@ -976,7 +1132,7 @@ function updateHums(){
   for(const [k,h] of hums)if(!want.has(k)){endHum(h);hums.delete(k)}
   for(const [k,v] of want){
     let h=hums.get(k);if(!h){h=startHum(v,+k.split(':')[1]);hums.set(k,h)}
-    h.g.gain.setTargetAtTime(Math.min(.16,.05+Math.sqrt(v.share)*.13),T,.25);
+    h.g.gain.setTargetAtTime(Math.min(.07,.02+Math.sqrt(v.share)*.06),T,.25);
     if(h.p)h.p.pan.setTargetAtTime(v.pan*.5,T,.3);
   }
 }
@@ -1027,13 +1183,13 @@ function pad(t,midi,dur,vol,pan){
   o.connect(g);o2.connect(g);if(p){p.pan.value=pan*.6;g.connect(p);p.connect(filt)}else g.connect(filt);
   o.start(t);o2.start(t);o.stop(t+dur+.05);o2.stop(t+dur+.05);
 }
+/* tempo: 10 to 600 BPM on a log scale, so every part of the slider feels useful; 75 sits in the middle */
+const bpmVal=()=>Math.round(10*Math.pow(60,+$('snd-bpm').value/1000));
+$('snd-bpm').addEventListener('input',()=>{$('snd-bpmv').textContent=bpmVal()});
 function zoomLevel(){return state?Math.min(1,Math.log2(state.zoom+1)/5):0}
 function schedule(){
-  // safety net: notice any change to the view (pan, glide, zoom), however it happened, and re-hear it
-  sync();if(lastS&&Math.abs(s-lastS)>1e-9)zoomed(lastS);lastS=s;
-  const sig=Math.round(x)+','+Math.round(y)+','+s.toFixed(4);if(sig!==lastSig){lastSig=sig;viewChanged()}
-  const bpm=+$('snd-bpm').value,sixteenth=60/bpm/4,mood=$('snd-mood').value,M=MOODS[mood];
-  while(nextT<ac.currentTime+.12){
+  const bpm=bpmVal(),sixteenth=60/bpm/4,mood=$('snd-mood').value,M=MOODS[mood];
+  while(nextT<ac.currentTime+Math.max(.12,sixteenth*1.15)){
     const t=nextT,i=step%16,beat=i%4===0,bar=i===0;
     if(beat){
       // re-read the screen every beat, so moving around is heard within a second
@@ -1074,7 +1230,7 @@ function schedule(){
    never slides through out-of-tune pitches and never waits for the beat. */
 let zv=0,zlast=0,zloop=0;
 const LADDER=[0,7,12,19];  // root, fifth, octave, fifth above it
-const droneLevel=()=>state?.07+state.dark*.13:.08;
+const droneLevel=()=>(state?.035+state.dark*.06:.04)*(MOODS[$('snd-mood').value].under_gain||1);   // kept low so the sweep is in front
 const zoomPos=()=>Math.max(0,Math.min(1,Math.log2(s/fitS())/5))*(LADDER.length-1);  // 0..3 from fully out to deep zoom
 function toneIndex(cur){
   const p=zoomPos();if(cur<0)return Math.round(p);
@@ -1085,13 +1241,18 @@ function toneIndex(cur){
 }
 function droneTone(i){return MOODS[$('snd-mood').value].root-12+LADDER[i]}
 function startDrone(midi,fade){
-  const o=ac.createOscillator(),o2=ac.createOscillator(),g=ac.createGain(),T=ac.currentTime;
-  o.type='triangle';o2.type='triangle';o.frequency.value=hz(midi);o2.frequency.value=hz(midi)*1.004;  // two close voices: a soft chorus
-  g.gain.setValueAtTime(0,T);g.gain.setTargetAtTime(.7,T,fade||.02);
-  o.connect(g);o2.connect(g);g.connect(droneLP);o.start();o2.start();droneMidi=midi;
-  return{o,o2,g};
+  // pure tones (no hollow, reedy overtones): two close sines for a slow chorus, plus a soft octave above
+  const o=ac.createOscillator(),o2=ac.createOscillator(),o3=ac.createOscillator(),g3=ac.createGain(),g=ac.createGain(),T=ac.currentTime;
+  o.type='sine';o2.type='sine';o3.type='sine';o.frequency.value=hz(midi);o2.frequency.value=hz(midi)*1.003;o3.frequency.value=hz(midi)*2;g3.gain.value=.22;
+  g.gain.setValueAtTime(0,T);g.gain.setTargetAtTime(.85,T,fade||.02);
+  o.connect(g);o2.connect(g);o3.connect(g3);g3.connect(g);g.connect(droneLP);o.start();o2.start();o3.start();droneMidi=midi;
+  // mood color: Moody adds a soft major 3rd and flat 7th (a dominant 7th, the "dominant" in Phrygian
+  // dominant); Dark adds a minor 3rd and flat 7th. Placed around the root, whichever step it's on.
+  const M=MOODS[$('snd-mood').value],extra=[];
+  for(const iv of (M.color||[])){const e=ac.createOscillator(),eg=ac.createGain();e.type='sine';e.frequency.value=hz(M.root-12+iv);eg.gain.value=.28;e.connect(eg);eg.connect(g);e.start();extra.push(e)}
+  return{o,o2,o3,g,extra};
 }
-function stopDrone(v,fade){const T=ac.currentTime;v.g.gain.cancelScheduledValues(T);v.g.gain.setTargetAtTime(0,T,fade);v.o.stop(T+fade*8);v.o2.stop(T+fade*8)}
+function stopDrone(v,fade){const T=ac.currentTime;v.g.gain.cancelScheduledValues(T);v.g.gain.setTargetAtTime(0,T,fade);v.o.stop(T+fade*8);v.o2.stop(T+fade*8);if(v.o3)v.o3.stop(T+fade*8);(v.extra||[]).forEach(e=>e.stop(T+fade*8))}
 function moveDrone(i){
   if(i===droneIdx&&droneVoice)return;
   droneIdx=i;const old=droneVoice;droneVoice=startDrone(droneTone(i),.08);if(old)stopDrone(old,.1);
@@ -1105,7 +1266,7 @@ function zoomed(old){
 function zoomTick(now){
   // warmth opens a little as you zoom in; this follows the gesture continuously
   const T=ac.currentTime,z=Math.min(1,Math.log2(s/fitS()+1)/5);
-  filt.frequency.setTargetAtTime(1400+z*6000,T,.06);droneLP.frequency.setTargetAtTime(420+z*700,T,.06);
+  filt.frequency.setTargetAtTime((1400+z*6000)*(MOODS[$('snd-mood').value].shade||1),T,.06);droneLP.frequency.setTargetAtTime(420+z*700,T,.06);
   zloop=0;
 }
 function droneLabel(txt){const c=document.getElementById('snd-dchip');if(c&&c.lastChild)c.lastChild.textContent=' '+txt}
@@ -1118,38 +1279,40 @@ function showHears(st,mood,beatNo){
   for(const v of st.voices.slice(0,5)){const h=isHum(v);add(`rgb(${v.rgb.map(Math.round).join(',')})`,h?'hum':'plink',' '+nm(h?humNote(v,mood):noteFor(v,mood))+' · '+(v.share<.01?'<1':Math.round(v.share*100))+'%')}
   add('#111','drone',' '+nm(on?droneMidi:MOODS[mood].root-12),'drone');
 }
+let underBus=null;
 async function setSound(v){
   if(v&&!ac)setupAudio();
   if(!ac)return;
   on=v;$('snd-btn').setAttribute('aria-pressed',v);$('snd-hears').hidden=!v;
-  if(v){await ac.resume();nextT=ac.currentTime+.05;step=0;moveDrone(toneIndex(droneIdx));clearInterval(timer);timer=setInterval(schedule,25);applyVol()}
-  else{master.gain.setTargetAtTime(0,ac.currentTime,.15);clearInterval(timer);for(const h of hums.values())endHum(h);hums.clear();setTimeout(()=>{if(!on)ac.suspend()},600)}
+  if(v){await ac.resume();nextT=ac.currentTime+.05;step=0;moveDrone(toneIndex(droneIdx));startFx();clearInterval(timer);timer=setInterval(schedule,25);applyVol();applySpace()}
+  else{master.gain.setTargetAtTime(0,ac.currentTime,.15);clearInterval(timer);for(const h of hums.values())endHum(h);hums.clear();releaseHolds();silenceBank(ac.currentTime);setTimeout(()=>{if(!on)ac.suspend()},600)}
 }
+function applySpace(){if(ac)wet.gain.setTargetAtTime(MOODS[$('snd-mood').value].space||.45,ac.currentTime,.3)}
 function applyVol(){if(ac&&on)master.gain.setTargetAtTime((+$('snd-vol').value/100)**2*.9,ac.currentTime,.1)}
 
 // ---- gallery hooks ----
 let artEl=null;
 window.pzSound={
   onImage(el,aw,ah){
-    artEl=el;this._aw=aw;this._ah=ah;pix=null;
+    artEl=el;this._aw=aw;this._ah=ah;pix=null;frame=null;
     if(on){sync();prepPixels(el,aw,ah);sync();state=listen();updateHums();moveDrone(toneIndex(droneIdx))}
   },
   onDraw(){
     if(!on)return;sync();
     if(lastS&&Math.abs(s-lastS)>1e-9)zoomed(lastS);lastS=s;
-    viewChanged();startFx();
+    noteViewChange();viewChanged();startFx();
   },
   async toggle(v){
     if(v&&!pix&&artEl){sync();prepPixels(artEl,this._aw,this._ah);sync()}
-    await setSound(v);if(v){sync();lastS=s;state=listen();updateHums();showHears(state,$('snd-mood').value)}
-    if(!v){flashes=[];pending=[];scans=[];const c=$('snd-fx');c.getContext('2d').clearRect(0,0,c.width,c.height)}
+    await setSound(v);if(v){sync();lastS=s;noteViewChange();state=listen();updateHums();showHears(state,$('snd-mood').value)}
+    if(!v){flashes=[];pending=[];scans=[];frame=null;const c=$('snd-fx');c.getContext('2d').clearRect(0,0,c.width,c.height)}
   },
   isOn:()=>on
 };
 $('snd-vol').oninput=applyVol;
-$('snd-mode').onchange=()=>{step=Math.floor(step/16)*16;boxPos=0;boxDir=1};
+$('snd-mode').onchange=()=>{step=Math.floor(step/16)*16;boxPos=0;boxDir=1;frame=null;if(ac){releaseHolds();if($('snd-mode').value!=='box')silenceBank(ac.currentTime)}};
 $('snd-pulse').onclick=()=>{pulseOn=!pulseOn;$('snd-pulse').setAttribute('aria-pressed',pulseOn)};
-$('snd-mood').onchange=()=>{if(ac&&droneVoice){const i=droneIdx;droneIdx=-1;moveDrone(i)}updateHums();if(state)showHears(state,$('snd-mood').value)};
+$('snd-mood').onchange=()=>{if(ac){applySpace();const z=Math.min(1,Math.log2(s/fitS()+1)/5);filt.frequency.setTargetAtTime((1400+z*6000)*(MOODS[$('snd-mood').value].shade||1),ac.currentTime,.1);droneGain.gain.setTargetAtTime(droneLevel(),ac.currentTime,.2);releaseHolds()}retuneBank();if(ac&&droneVoice){const i=droneIdx;droneIdx=-1;moveDrone(i)}updateHums();if(state)showHears(state,$('snd-mood').value)};
 }
 </script>
 </body></html>

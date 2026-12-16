@@ -9,9 +9,16 @@ Versions follow [semantic versioning](https://semver.org): **MAJOR.MINOR.PATCH**
 The current version is in `VERSION` and shows at the bottom of the viewer's ⚙ settings panel.
 
 ## 1.6.0 (2026-12-16)
-- Sound (experimental): light and sound are locked together. Highlights are timed from the audio clock, so each flash appears in the frame its note is heard.
-- A soft scan glow glides smoothly across the view with the music box, lighting every colored pixel it passes.
-- Sounding shapes give a sharp white-hot flash that falls off in about a tenth of a second, with a faint glow along the shape while the note rings.
+- Sound (experimental), Music box: rebuilt around a read head. It sweeps the view one pixel column at a time, like a stylus, and reads the whole column the same way everywhere, with no shape detection:
+  - the filled heights in the column are a chord (higher on screen is higher in pitch; color nudges each note)
+  - a column broken into many short pieces is plucked and strummed; one or two solid runs ring warm
+  - only what changed from the last column is struck; anything that carries on, like a horizontal line, is held as one long note
+  - empty background is silent
+- The light is exactly the column being read, drawn as crisp art pixels, and timed from the audio clock so it matches what you hear.
+- The sweep holds its place while you pan or zoom, then moves to the new view once it settles.
+- New moods: Moody is now Phrygian dominant, and Dark (Phrygian, minor) is added. Each mood has its own undertones.
+- Warmer undertones that step through root, fifth and octave as you zoom.
+- Tempo range is much wider: 10 to 600 BPM.
 
 ## 1.5.1 (2026-12-16)
 - Sound: the music box and hums now re-check the view on every tick, so they follow any pan, glide or zoom, including momentum, without needing another touch.
