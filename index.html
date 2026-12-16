@@ -522,7 +522,7 @@ function fling(){
 }
 function startPinch(){const [a,b]=[...pts.values()],mx=(a.x+b.x)/2,my=(a.y+b.y)/2;pinch={d:Math.hypot(a.x-b.x,a.y-b.y)||1,s0:s,ix:(mx-x)/s,iy:(my-y)/s};drag=null}
 st.addEventListener('pointerdown',e=>{
-  if(e.button>0||!src)return;cancelAnimationFrame(anim);stopGlide();closeSettings();st.setPointerCapture(e.pointerId);const p=P(e);pts.set(e.pointerId,p);
+  if(e.button>0||!src)return;cancelAnimationFrame(anim);stopGlide();stopZoomGlide();closeSettings();st.setPointerCapture(e.pointerId);const p=P(e);pts.set(e.pointerId,p);
   if(pts.size===1){startDrag(p);moved=false}else if(pts.size===2){startPinch();moved=true}
   st.classList.add('grabbing');
 });
@@ -557,8 +557,29 @@ function end(e){
 st.addEventListener('pointerup',end);st.addEventListener('pointercancel',end);
 st.addEventListener('pointerleave',e=>{if(e.pointerType==='mouse'&&!pts.size&&!pinned){hov=null;insp.hidden=true;req()}});
 st.addEventListener('dblclick',e=>{const p=P(e);zoomBy(e.shiftKey?.5:2,p.x,p.y)});
+/* Safari trackpad pinch (iPad and Mac) arrives as "gesture" events, not wheel events.
+   Without handling them Safari zooms the whole page itself, and the viewer never
+   knows the view changed. Handle them here, with a short zoom glide after release
+   so it still feels like the native momentum. Touchscreen pinches use pointers. */
+let gs=null,gv=[],zRaf=0;
+function stopZoomGlide(){if(zRaf){cancelAnimationFrame(zRaf);zRaf=0}}
+function zoomFling(){
+  if(reduce||gv.length<2)return;
+  const last=gv[gv.length-1],first=gv.find(q=>last.t-q.t<=100)||gv[0],dt=last.t-first.t,now=performance.now();
+  if(dt<8||now-last.t>80)return;
+  let v=(last.ls-first.ls)/dt;if(Math.abs(v)<.0004)return;v=Math.max(-.01,Math.min(.01,v));
+  let prev=now;
+  const step=t2=>{const d=Math.min(48,t2-prev);prev=t2;const before=s;zoomAt(last.x,last.y,s*Math.exp(v*d));v*=Math.exp(-d/260);
+    if(Math.abs(v)>.00004&&s!==before)zRaf=requestAnimationFrame(step);else zRaf=0};
+  zRaf=requestAnimationFrame(step);
+}
+viewer.addEventListener('gesturestart',e=>{e.preventDefault();if(pts.size||!src)return;cancelAnimationFrame(anim);stopGlide();stopZoomGlide();gs={s0:s};gv=[]},{passive:false});
+viewer.addEventListener('gesturechange',e=>{e.preventDefault();if(!gs||pts.size)return;
+  const p=P(e);zoomAt(p.x,p.y,gs.s0*e.scale);
+  const now=performance.now();gv.push({t:now,ls:Math.log(s),x:p.x,y:p.y});while(gv.length>2&&now-gv[0].t>150)gv.shift()},{passive:false});
+viewer.addEventListener('gestureend',e=>{e.preventDefault();if(!gs)return;gs=null;zoomFling()},{passive:false});
 st.addEventListener('wheel',e=>{
-  if(!src)return;e.preventDefault();cancelAnimationFrame(anim);stopGlide();
+  if(!src)return;e.preventDefault();cancelAnimationFrame(anim);stopGlide();stopZoomGlide();
   const d=e.deltaY*(e.deltaMode===1?16:e.deltaMode===2?ch:1),p=P(e);
   zoomAt(p.x,p.y,s*Math.exp(-d*(e.ctrlKey?.012:.0022)));
 },{passive:false});
@@ -691,7 +712,7 @@ loadGallery();
 const $=id=>document.getElementById(id);
 const api=window.__pz;
 // the gallery's view, copied in before each use (in analysis-pixel units)
-let W=0,H=0,s=1,x=0,y=0,cw=0,ch=0,dpr=1,ps=1,fitV=1,lastS=0;
+let W=0,H=0,s=1,x=0,y=0,cw=0,ch=0,dpr=1,ps=1,fitV=1,lastS=0,lastSig='';
 function sync(){const v=api.view();ps=ps||1;s=v.s/ps;x=v.x;y=v.y;cw=v.cw;ch=v.ch;dpr=v.dpr;fitV=v.fit/ps;
   const fxc=$('snd-fx');if(fxc&&(fxc.width!==Math.round(cw*dpr)||fxc.height!==Math.round(ch*dpr))){fxc.width=Math.round(cw*dpr);fxc.height=Math.round(ch*dpr)}}
 const fitS=()=>fitV;
@@ -974,6 +995,9 @@ function pad(t,midi,dur,vol,pan){
 }
 function zoomLevel(){return state?Math.min(1,Math.log2(state.zoom+1)/5):0}
 function schedule(){
+  // safety net: notice any change to the view (pan, glide, zoom), however it happened, and re-hear it
+  sync();if(lastS&&Math.abs(s-lastS)>1e-9)zoomed(lastS);lastS=s;
+  const sig=Math.round(x)+','+Math.round(y)+','+s.toFixed(4);if(sig!==lastSig){lastSig=sig;viewChanged()}
   const bpm=+$('snd-bpm').value,sixteenth=60/bpm/4,mood=$('snd-mood').value,M=MOODS[mood];
   while(nextT<ac.currentTime+.12){
     const t=nextT,i=step%16,beat=i%4===0,bar=i===0;
