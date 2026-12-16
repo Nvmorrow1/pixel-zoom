@@ -178,9 +178,9 @@ main.wrap{padding-top:8px}
   </div>
   <div class="sets" id="sets" role="dialog" aria-label="Viewer settings" hidden>
     <h3>Viewer settings</h3>
-    <label class="row"><span><b>Momentum panning</b><small>Flick to glide, touch to stop</small></span><input class="tg" type="checkbox" id="s-mom" role="switch"></label>
+    <label class="row"><span><b>Momentum panning</b><small>Flick to glide, touch to stop. Endless keeps going until an edge.</small></span><input class="tg" type="checkbox" id="s-mom" role="switch"></label>
     <div class="seg" id="s-glide" role="radiogroup" aria-label="Glide length">
-      <button role="radio" data-v="short">Short</button><button role="radio" data-v="medium">Medium</button><button role="radio" data-v="long">Long</button>
+      <button role="radio" data-v="short">Short</button><button role="radio" data-v="medium">Medium</button><button role="radio" data-v="long">Long</button><button role="radio" data-v="endless">Endless</button>
     </div>
     <label class="row"><span><b>Pixel info</b><small>Color values on hover or tap</small></span><input class="tg" type="checkbox" id="s-info" role="switch"></label>
     <label class="row"><span><b>Pixel grid</b><small>Lines between pixels when zoomed in</small></span><input class="tg" type="checkbox" id="s-grid" role="switch"></label>
@@ -450,10 +450,10 @@ function setSource(el,w,h){
 /* pointer: drag, pinch, double-tap */
 const pts=new Map();let drag=null,pinch=null,moved=false,lastTap=0;
 const P=e=>{const r=st.getBoundingClientRect();return{x:e.clientX-r.left,y:e.clientY-r.top}};
-function startDrag(p){drag={px:p.x,py:p.y,x0:x,y0:y};samples=[{t:performance.now(),x:p.x,y:p.y}]}
+function startDrag(p){drag={px:p.x,py:p.y,lx:p.x,ly:p.y};samples=[{t:performance.now(),x:p.x,y:p.y}]}
 
 /* momentum panning: keep gliding after a flick, slowing like a phone scroll */
-const GLIDE={short:160,medium:325,long:650};  // ms for speed to fall to about a third
+const GLIDE={short:160,medium:325,long:650,endless:Infinity};  // ms for speed to fall to about a third; endless never slows
 function stopGlide(){if(glideRaf){cancelAnimationFrame(glideRaf);glideRaf=0}}
 function fling(){
   if(!settings.momentum||reduce||samples.length<2)return;
@@ -464,10 +464,11 @@ function fling(){
   let vx=(last.x-first.x)/dt,vy=(last.y-first.y)/dt;
   const sp=Math.hypot(vx,vy);if(sp<.15)return;
   const MAX=6;if(sp>MAX){vx*=MAX/sp;vy*=MAX/sp}
-  const tau=GLIDE[settings.glide]||GLIDE.medium;let prev=now;
+  const tau=GLIDE[settings.glide]??GLIDE.medium;let prev=now;
   const step=t=>{
     const d=Math.min(48,t-prev);prev=t;
-    const k=Math.exp(-d/tau),mx=vx*tau*(1-k),my=vy*tau*(1-k);  // distance covered while slowing
+    const k=tau===Infinity?1:Math.exp(-d/tau);
+    const mx=k===1?vx*d:vx*tau*(1-k),my=k===1?vy*d:vy*tau*(1-k);  // distance covered while slowing
     vx*=k;vy*=k;
     const bx=x,by=y;x+=mx;y+=my;clampPan();
     if(Math.abs(x-bx-mx)>.5)vx=0;if(Math.abs(y-by-my)>.5)vy=0;  // hit an edge
@@ -488,7 +489,10 @@ st.addEventListener('pointermove',e=>{
     pts.set(e.pointerId,p);
     if(pinch&&pts.size>=2){const [a,b]=[...pts.values()],mx=(a.x+b.x)/2,my=(a.y+b.y)/2;s=clampS(pinch.s0*Math.hypot(a.x-b.x,a.y-b.y)/pinch.d);x=mx-pinch.ix*s;y=my-pinch.iy*s;clampPan();req()}
     else if(drag){
-      const dx=p.x-drag.px,dy=p.y-drag.py;if(Math.hypot(dx,dy)>4)moved=true;x=drag.x0+dx;y=drag.y0+dy;clampPan();req();
+      // move by each step, not from the drag's start, so a zoom that lands mid-drag
+      // (e.g. a trackpad's zoom momentum) is kept instead of snapped back
+      if(Math.hypot(p.x-drag.px,p.y-drag.py)>4)moved=true;
+      x+=p.x-drag.lx;y+=p.y-drag.ly;drag.lx=p.x;drag.ly=p.y;clampPan();req();
       const now=performance.now();samples.push({t:now,x:p.x,y:p.y});while(samples.length>2&&now-samples[0].t>150)samples.shift();
     }
   }
