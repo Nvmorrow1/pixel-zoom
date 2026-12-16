@@ -1,0 +1,9 @@
+# Layers, bottom to top: file | name | on/off | opacity | depth
+# Each layer has 24 pixels of extra art around the canvas, shown when parallax shifts it.
+Canvas: 256x160
+01-sky.png        | Sky        | on | 100% | 0
+02-clouds.png     | Clouds     | on | 100% | 0.12
+03-mountains.png  | Mountains  | on | 100% | 0.3
+04-hills.png      | Hills      | on | 100% | 0.55
+05-town.png       | Town       | on | 100% | 0.6
+06-foreground.png | Foreground | on | 100% | 1

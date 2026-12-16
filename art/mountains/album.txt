@@ -1,0 +1,2 @@
+Title: Mountains
+Description: A sample scene made of layers, to try the experimental Layers setting in the viewer: sky, clouds, mountains, hills, a town and the foreground.

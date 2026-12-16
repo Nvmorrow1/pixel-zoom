@@ -157,6 +157,38 @@ main.wrap{padding-top:8px}
 .sets .ver{margin:6px 10px 2px;padding-top:8px;border-top:1px solid #ffffff1a;font:500 12px/1.4 ui-monospace,SFMono-Regular,Menlo,monospace;color:#a4a1ae}
 .sets .ver[hidden]{display:none}
 @media(max-width:620px){.bar input,.sep{display:none}.bar button{width:40px}.ttl h2{font-size:17px}}
+
+/* experimental: layers */
+.bar button.ly-btn{font-size:19px}
+.lyr{position:absolute;right:10px;top:64px;width:min(290px,calc(100% - 20px));max-height:calc(100% - 64px - 210px);overflow:auto;background:rgba(16,14,22,.95);border:1px solid #ffffff24;border-radius:14px;padding:8px;color:#ecebf2;box-shadow:0 12px 32px #0007;font-size:13px;z-index:3}
+.lyr[hidden],.lyx3[hidden]{display:none}
+.lyh{display:flex;align-items:center;gap:8px;padding:2px 2px 8px}.lyh b{font-size:14px}.lyh span{color:#a4a1ae;flex:1}
+.lyh .ix{width:32px;height:32px;border:0;border-radius:8px;background:transparent;color:inherit;font-size:18px;cursor:pointer}
+.lyr button{font:inherit;color:inherit;cursor:pointer}
+.lyseg{display:flex;background:#ffffff12;border-radius:9px;padding:2px}.lyseg button{flex:1;border:0;background:transparent;border-radius:7px;padding:7px 4px;min-height:36px}
+.lyseg button[aria-pressed=true],.lyfx button[aria-pressed=true],.lypar button[aria-pressed=true]{background:#ff5a4e33;color:#ffb3ad}
+.lystep{display:flex;align-items:center;gap:4px;margin:6px 0 4px}.lystep span{flex:1;text-align:center;color:#a4a1ae;font-size:12px}
+.lystep button{width:40px;height:36px;border:0;border-radius:8px;background:transparent}.lystep button:hover,.lyh .ix:hover{background:#ffffff14}
+.lyrow{display:grid;grid-template-columns:30px 48px 1fr;grid-template-rows:auto auto;column-gap:8px;align-items:center;padding:6px;border-radius:10px;cursor:pointer;user-select:none;-webkit-user-select:none}
+.lyrow:hover{background:#ffffff0a}.lyrow.sel{background:#ff5a4e1f;box-shadow:inset 0 0 0 1px #ff5a4e80}
+.lyrow.off canvas,.lyrow.off .lynm{opacity:.4}
+.lyeye{grid-row:1/3;width:30px;height:30px;border:0;border-radius:8px;background:transparent;font-size:14px}
+.lythumb{grid-row:1/3;width:48px;height:30px;object-fit:contain;image-rendering:pixelated;border-radius:4px;background:repeating-conic-gradient(#2a2833 0 25%,#1d1b24 0 50%) 0 0/8px 8px}
+.lynm{display:flex;justify-content:space-between;gap:6px;font-weight:600}.lynm small{color:#a4a1ae;font-weight:400;font-variant-numeric:tabular-nums}
+.lyop{display:flex;align-items:center;gap:6px;color:#a4a1ae;font-size:11px}.lyop input{flex:1;accent-color:var(--acc);min-width:0}
+.lyfx{display:flex;gap:6px;margin-top:8px;padding-top:8px;border-top:1px solid #ffffff1a}.lyfx button,.lypar button{flex:1;border:1px solid #ffffff24;background:transparent;border-radius:9px;padding:8px;min-height:38px}
+.lypar{padding-top:8px}.lypar label{display:flex;align-items:center;gap:8px;margin-bottom:6px}.lypar input{flex:1;accent-color:var(--acc)}.lypar div{display:flex;gap:6px}
+.lyhint{margin:6px 2px 0;color:#a4a1ae;font-size:12px}
+.lyx3{position:absolute;inset:0;background:var(--stage);perspective:1600px;overflow:hidden;touch-action:none;cursor:grab;z-index:1}
+.lyst{position:absolute;top:48%;transform-style:preserve-3d}
+.lyplane{position:absolute;background:#ffffff08;outline:1px solid #ffffff2e;transition:opacity .2s}
+.lyplane canvas{display:block;width:100%;height:100%;image-rendering:pixelated}
+.lyplane.sel{outline:2px solid var(--acc)}.lyplane.dim{opacity:.16}
+.lytag{position:absolute;left:0;top:0;transform:translate(-100%,0) translateX(-10px);background:rgba(16,14,22,.9);border:1px solid #ffffff1f;padding:3px 8px;border-radius:8px;font-size:12px;white-space:nowrap}
+.lyplane.sel .lytag{border-color:var(--acc);color:#ffb3ad}
+.lyxbar{position:absolute;left:50%;top:64px;transform:translateX(-50%);background:rgba(16,14,22,.92);border:1px solid #ffffff1f;border-radius:10px;padding:6px 12px;font-size:13px;display:flex;gap:8px;align-items:center;white-space:nowrap}
+.lyxbar input{accent-color:var(--acc);width:110px}.lyxbar span{color:#a4a1ae}
+@media(max-width:620px){.lyr{top:auto;left:10px;width:auto;bottom:calc(max(12px,env(safe-area-inset-bottom)) + 64px);max-height:46%}.lyxbar span{display:none}}
 </style></head><body>
 
 <header class="hero"><div class="wrap">
@@ -174,6 +206,7 @@ main.wrap{padding-top:8px}
     <canvas id="cv"></canvas>
     <canvas id="snd-fx" class="snd-fx"></canvas>
   </div>
+  <div class="lyx3" id="lyx3" hidden><div class="lyst" id="lyst"></div><div class="lyxbar">Exploded <label>Gap <input type="range" id="lygap" min="10" max="160" value="70"></label><span>drag to turn · tap a layer</span></div></div>
   <div class="snd-hears" id="snd-hears" aria-live="polite" hidden></div>
   <div class="status" id="status"></div>
   <div class="topbar">
@@ -191,6 +224,18 @@ main.wrap{padding-top:8px}
     <button class="ir" data-k="a"><span>Alpha</span><b></b></button>
     <p class="ihint" id="ihint"></p>
   </div>
+  <aside class="lyr" id="lyr" hidden aria-label="Layers">
+    <div class="lyh"><b>Layers</b><span id="lyn"></span><button class="ix" id="lyclose" aria-label="Close layers">×</button></div>
+    <div class="lyseg" id="lyseg" role="group" aria-label="Show"><button data-m="all" title="The layers that are switched on">All</button><button data-m="solo" title="Only the selected layer">Solo</button><button data-m="build" title="The selected layer and everything under it">Build up</button></div>
+    <div class="lystep"><button id="lydown" aria-label="Previous layer">◀</button><span id="lystep"></span><button id="lyup" aria-label="Next layer">▶</button></div>
+    <div id="lyrows"></div>
+    <div class="lyfx"><button id="lyx" aria-pressed="false">Explode</button><button id="lyp" aria-pressed="false">Parallax</button></div>
+    <div class="lypar" id="lypar" hidden>
+      <label>Strength <input type="range" id="lystr" min="0" max="100" value="45"></label>
+      <div><button id="lyfocus">Focus on selected</button><button id="lytilt" aria-pressed="false">Use tilt</button></div>
+    </div>
+    <p class="lyhint" id="lyhint"></p>
+  </aside>
   <canvas class="mm" id="mm" aria-label="Minimap: tap or drag to move the view"></canvas>
   <div class="bar" role="toolbar" aria-label="Zoom controls">
     <button id="out" aria-label="Zoom out">−</button>
@@ -200,6 +245,7 @@ main.wrap{padding-top:8px}
     <span class="sep"></span>
     <button id="fit" aria-label="Fit to screen">Fit</button>
     <button id="one" aria-label="Actual size">1:1</button>
+    <button id="ly-btn" class="ly-btn" aria-label="Layers (experimental)" aria-pressed="false" aria-controls="lyr" hidden>◫</button>
     <button id="snd-btn" class="snd-btn" aria-label="Sound (experimental)" aria-pressed="false" hidden>♪</button>
     <button id="gear" class="gear" aria-label="Viewer settings" aria-expanded="false" aria-controls="sets">⚙</button>
   </div>
@@ -212,6 +258,7 @@ main.wrap{padding-top:8px}
     <label class="row"><span><b>Pixel info</b><small>Color values on hover or tap</small></span><input class="tg" type="checkbox" id="s-info" role="switch"></label>
     <label class="row"><span><b>Pixel grid</b><small>Lines between pixels when zoomed in</small></span><input class="tg" type="checkbox" id="s-grid" role="switch"></label>
     <h4 class="exp">Experimental</h4>
+    <label class="row"><span><b>Layers</b><small>Pieces made of layers get a ◫ button: show, hide and step through layers, explode them apart, and see them in parallax.</small></span><input class="tg" type="checkbox" id="s-layers" role="switch"></label>
     <label class="row"><span><b>Sound</b><small>Hear the art: solid colors hum, details plink, zoom moves the undertone. Adds a ♪ button to play and stop.</small></span><input class="tg" type="checkbox" id="s-sound" role="switch"></label>
     <div class="snd-ctl" id="snd-ctl" hidden>
       <label>Mode <select id="snd-mode"><option value="box">Music box</option><option value="drift">Drift</option></select></label>
@@ -220,7 +267,7 @@ main.wrap{padding-top:8px}
       <label>Volume <input type="range" id="snd-vol" min="0" max="100" value="70"></label>
       <button class="snd-pulse" id="snd-pulse" aria-pressed="false" title="A soft thump on every beat">Pulse</button>
     </div>
-    <p class="keys">Saved on this device. Keyboard: G grid, Esc closes.</p>
+    <p class="keys">Saved on this device. Keyboard: G grid, Esc closes. With layers: L panel, comma and period step, E explode, P parallax.</p>
     <p class="ver" id="ver" hidden></p>
   </div>
 </div>
@@ -329,7 +376,7 @@ let src=null,W=0,H=0,mbase=null,levels=null,loadToken=0,lastFocus=null,pinned=fa
 let s=1,x=0,y=0,minS=.1,maxS=64,cw=0,ch=0,dpr=1,grid=true,raf=0,anim=0,hov=null,glideRaf=0,samples=[];
 
 /* settings, remembered on this device */
-const SKEY='pixelzoom.settings',defaults={momentum:true,glide:'medium',info:true,grid:true,sound:false};
+const SKEY='pixelzoom.settings',defaults={momentum:true,glide:'medium',info:true,grid:true,sound:false,layers:false};
 let settings={...defaults};
 try{const saved=JSON.parse(localStorage.getItem(SKEY)||'{}');for(const k in defaults)if(typeof saved[k]===typeof defaults[k])settings[k]=saved[k]}catch(e){}
 grid=settings.grid;
@@ -342,7 +389,7 @@ function openArt(i){
   $('vSub').textContent=[a.description,a.artist,fmtDate(a.date)].filter(Boolean).join(' · ');
   $('prev').disabled=i<=0;$('next').disabled=i>=items.length-1;
   document.title=(a.title||a.id)+' · '+siteTitle;
-  src=null;W=H=0;mbase=null;levels=null;unpin();mm.style.display='none';req();
+  src=null;W=H=0;mbase=null;levels=null;unpin();resetLayers();mm.style.display='none';req();
   cmykData=a.cmyk?{loading:true,approx:!!a.cmykApprox}:null;
   status.textContent='Loading…';
   const tok=++loadToken,im=new Image();
@@ -350,12 +397,13 @@ function openArt(i){
   im.onload=()=>{if(tok!==loadToken)return;status.textContent='';setSource(im,im.naturalWidth,im.naturalHeight)};
   im.onerror=()=>{if(tok===loadToken)status.textContent='Couldn\'t load '+a.file};
   im.src=a.file;
+  if(layered())loadLayers(a,tok);
   if(a.cmyk)loadCmyk(a.cmyk,tok,!!a.cmykApprox);
   st.focus({preventScroll:true});
 }
 function closeViewer(){
   if(!viewer.classList.contains('open'))return;
-  viewer.classList.remove('open');document.body.classList.remove('viewing');loadToken++;stopGlide();closeSettings();
+  viewer.classList.remove('open');document.body.classList.remove('viewing');loadToken++;stopGlide();closeSettings();resetLayers();
   if(window.pzSound&&pzSound.isOn())pzSound.toggle(false).then(syncSoundBtn);
   if(album)document.title=album.title+' · '+siteTitle;
   if(lastFocus&&lastFocus.focus)lastFocus.focus({preventScroll:true});
@@ -407,7 +455,8 @@ function draw(){
   const sx0=Math.max(0,Math.floor(-ox/S)),sy0=Math.max(0,Math.floor(-oy/S));
   const sx1=Math.min(W,Math.ceil((cv.width-ox)/S)),sy1=Math.min(H,Math.ceil((cv.height-oy)/S));
   if(sx1>sx0&&sy1>sy0){
-    if(levels)drawTiles(S,ox,oy);
+    if(lay&&lay.ready)drawLayers(S,ox,oy);
+    else if(levels)drawTiles(S,ox,oy);
     else{ctx.imageSmoothingEnabled=S<1;ctx.drawImage(src,sx0,sy0,sx1-sx0,sy1-sy0,ox+sx0*S,oy+sy0*S,(sx1-sx0)*S,(sy1-sy0)*S)}
     if(grid&&S>=10){
       ctx.beginPath();
@@ -417,8 +466,9 @@ function draw(){
     }
     if(hov&&(S>=6||pinned)){
       ctx.strokeStyle='#ff5a4e';ctx.lineWidth=Math.max(2,dpr*1.5);const l=ctx.lineWidth/2;
-      if(S>=6)ctx.strokeRect(Math.round(ox+hov.i*S)+l,Math.round(oy+hov.j*S)+l,Math.round(S)-l*2,Math.round(S)-l*2);
-      else{const r=8*dpr,cx=ox+(hov.i+.5)*S,cy=oy+(hov.j+.5)*S;ctx.beginPath();ctx.arc(cx,cy,r,0,Math.PI*2);ctx.stroke()}
+      const hi=hov.i+(hov.ox||0),hj=hov.j+(hov.oy||0);   // a layer's pixel sits where parallax moved it
+      if(S>=6)ctx.strokeRect(Math.round(ox+hi*S)+l,Math.round(oy+hj*S)+l,Math.round(S)-l*2,Math.round(S)-l*2);
+      else{const r=8*dpr,cx=ox+(hi+.5)*S,cy=oy+(hj+.5)*S;ctx.beginPath();ctx.arc(cx,cy,r,0,Math.PI*2);ctx.stroke()}
     }
   }
   ui();
@@ -614,11 +664,11 @@ function cmykAt(i,j){
   const c=cmykData;if(!c||!c.idx||c.w!==W||c.h!==H)return null;
   const e=c.pal[c.idx[j*W+i]];return e?e.cmyk:null;
 }
-function cell(p){const i=Math.floor((p.x-x)/s),j=Math.floor((p.y-y)/s);return i<0||j<0||i>=W||j>=H?null:{i,j}}
+function cell(p){if(lay&&lay.ready)return layerPick(p);const i=Math.floor((p.x-x)/s),j=Math.floor((p.y-y)/s);return i<0||j<0||i>=W||j>=H?null:{i,j}}
 function inspect(c){
-  hov=c;const d=pixelAt(c.i,c.j);
-  $('ipos').textContent=`x ${c.i}, y ${c.j}`+(pinned?' · pinned':'');
-  const orig=d?cmykAt(c.i,c.j):null,rowC=insp.querySelector('[data-k=cmyk]');
+  hov=c;const d=c.d||pixelAt(c.i,c.j);
+  $('ipos').textContent=`x ${c.i}, y ${c.j}`+(c.li!=null?' · '+(c.li>=0?lay.list[c.li].name:'empty'):'')+(pinned?' · pinned':'');
+  const orig=d&&!c.d?cmykAt(c.i,c.j):null,rowC=insp.querySelector('[data-k=cmyk]');
   rowC.querySelector('span').textContent=orig?'CMYK':'CMYK≈';
   rowC.title=orig?'The CMYK value stored in the original TIFF':'Approximate: a simple conversion without a print profile, so it can differ from Photoshop';
   insp.insertBefore(rowC,orig?insp.querySelector('[data-k=hex]'):insp.querySelector('[data-k=a]'));
@@ -636,13 +686,14 @@ function inspect(c){
 function hover(p){
   if(!src||pinned||!settings.info)return;const c=cell(p);
   if(!c){if(hov){hov=null;insp.hidden=true;req()}return}
-  if(hov&&hov.i===c.i&&hov.j===c.j)return;inspect(c);
+  if(hov&&hov.i===c.i&&hov.j===c.j&&hov.li===c.li)return;inspect(c);
 }
 function pinAt(p,toggle){
   if(!src||!settings.info)return;const c=cell(p);
   if(!c){unpin();return}
-  if(toggle&&pinned&&hov&&hov.i===c.i&&hov.j===c.j){pinned=false;inspect(c);return}
+  if(toggle&&pinned&&hov&&hov.i===c.i&&hov.j===c.j&&hov.li===c.li){pinned=false;inspect(c);return}
   pinned=true;inspect(c);
+  if(lay&&c.li>=0&&c.li!==lay.sel)lySelect(c.li);   // jump to the pixel's layer
 }
 function unpin(){pinned=false;hov=null;insp.hidden=true;req()}
 $('iclose').onclick=unpin;
@@ -665,6 +716,7 @@ function syncSettings(){
   $('s-mom').checked=settings.momentum;$('s-info').checked=settings.info;$('s-grid').checked=settings.grid;
   for(const b of $('s-glide').children)b.setAttribute('aria-checked',b.dataset.v===settings.glide);
   $('s-glide').setAttribute('aria-disabled',!settings.momentum);
+  $('s-layers').checked=settings.layers;syncLyBtn();
   $('s-sound').checked=settings.sound;$('snd-ctl').hidden=!settings.sound;$('snd-btn').hidden=!settings.sound;
 }
 function syncSoundBtn(){$('snd-btn').setAttribute('aria-pressed',!!(window.pzSound&&pzSound.isOn()))}
@@ -674,6 +726,12 @@ gear.onclick=e=>{e.stopPropagation();setsEl.hidden?openSettings():closeSettings(
 $('s-mom').onchange=e=>{settings.momentum=e.target.checked;if(!settings.momentum)stopGlide();saveSettings();syncSettings()};
 $('s-info').onchange=e=>{settings.info=e.target.checked;if(!settings.info)unpin();saveSettings()};
 $('s-grid').onchange=e=>setGrid(e.target.checked);
+// experimental layers: off unless turned on here
+$('s-layers').onchange=e=>{
+  settings.layers=e.target.checked;saveSettings();
+  if(!settings.layers)resetLayers();else if(viewer.classList.contains('open')&&layered()&&!lay)loadLayers(items[cur],loadToken);
+  syncSettings();req();
+};
 // experimental sound: off unless turned on here; the ♪ button then plays and stops it
 $('s-sound').onchange=async e=>{
   settings.sound=e.target.checked;saveSettings();syncSettings();
@@ -687,13 +745,163 @@ syncSettings();
 addEventListener('keydown',e=>{
   if(!viewer.classList.contains('open')||e.target.tagName==='INPUT')return;
   const k=e.key,step=60;let h=true;
-  if(k==='Escape'){if(!setsEl.hidden)closeSettings();else if(pinned)unpin();else $('back').click()}
+  if(k==='Escape'){if(!lx3.hidden)setExplode(false);else if(!lyEl.hidden)toggleLyPanel(false);else if(!setsEl.hidden)closeSettings();else if(pinned)unpin();else $('back').click()}
   else if(k==='+'||k==='=')zoomBy(2);else if(k==='-'||k==='_')zoomBy(.5);else if(k==='0')fit(true);else if(k==='1')actual();
   else if(k==='g'||k==='G')setGrid(!grid);
   else if(k==='['||k==='PageUp')go(-1);else if(k===']'||k==='PageDown')go(1);
   else if(k.startsWith('Arrow')){stopGlide();x+=k==='ArrowLeft'?step:k==='ArrowRight'?-step:0;y+=k==='ArrowUp'?step:k==='ArrowDown'?-step:0;clampPan();req()}
+  else if(lay&&lay.ready&&(k==='l'||k==='L'))toggleLyPanel();
+  else if(lay&&lay.ready&&k===',')lySelect(lay.sel-1);else if(lay&&lay.ready&&k==='.')lySelect(lay.sel+1);
+  else if(lay&&lay.ready&&(k==='e'||k==='E'))setExplode(lx3.hidden);else if(lay&&lay.ready&&(k==='p'||k==='P'))setParallax(!px.on);
   else h=false;if(h)e.preventDefault();
 });
+
+/* ======================================================================
+   EXPERIMENTAL: LAYERS
+   Off by default (Settings > Experimental). A piece made of layers gets a
+   ◫ button and a panel to show, hide, solo and step through its layers,
+   an exploded 3D view, and parallax: layers shift by depth as you pan or
+   tilt, in whole device pixels so they glide but never blur.
+   ====================================================================== */
+let lay=null;   // {list, sel, mode, ready} for the open piece
+const px={on:false,focal:.5,str:.45,tilt:null};
+const lyEl=$('lyr'),lyBtn=$('ly-btn'),lx3=$('lyx3');
+function layered(){return!!(settings.layers&&items[cur]&&Array.isArray(items[cur].layers)&&items[cur].layers.length)}
+const shows=i=>{const L=lay.list[i];return lay.mode==='solo'?i===lay.sel:lay.mode==='build'?i<=lay.sel:L.visible};
+function loadLayers(a,tok){
+  const list=a.layers.map(m=>({...m,img:null,data:null}));let left=list.length;
+  lay={list,sel:list.length-1,mode:'all',ready:false};
+  // focus plane: the layer nearest the middle depth, so near layers move one way and far ones the other
+  px.focal=list.reduce((a,L)=>Math.abs(L.depth-.5)<Math.abs(a.depth-.5)?L:a,list[0]).depth;
+  list.forEach(L=>{const im=new Image();im.decoding='async';
+    im.onload=()=>{if(tok!==loadToken)return;L.img=im;
+      try{const c=document.createElement('canvas');c.width=L.width;c.height=L.height;const g=c.getContext('2d',{willReadFrequently:true});g.drawImage(im,0,0);L.data=g.getImageData(0,0,L.width,L.height).data}catch(e){}
+      if(--left===0){lay.ready=true;buildLyRows();req()}};
+    im.onerror=()=>{if(tok===loadToken)status.textContent='Couldn\'t load layer '+L.file};
+    im.src=L.file});
+}
+function resetLayers(){lay=null;setExplode(false);lyEl.hidden=true;lyBtn.setAttribute('aria-pressed','false');syncLyBtn()}
+function syncLyBtn(){$('ly-btn').hidden=!layered()}   // (called by syncSettings before this block runs)
+
+/* parallax offset of layer i, in art pixels, snapped to whole device pixels */
+function offs(i){
+  if(!px.on||!lay)return[0,0];
+  const L=lay.list[i],d=L.depth-px.focal,cx=(cw/2-x)/s,cy=(ch/2-y)/s;
+  let ox=-(cx-W/2)*px.str*d,oy=-(cy-H/2)*px.str*.5*d;
+  if(px.tilt){ox+=px.tilt.sx*14*d;oy+=px.tilt.sy*8*d}
+  // stay within the layer's extra edge art (or a few pixels when it has none)
+  const ml=Math.max(-L.x,0),mr=Math.max(L.x+L.width-W,0),mt=Math.max(-L.y,0),mb=Math.max(L.y+L.height-H,0);
+  ox=Math.max(-Math.max(mr,6),Math.min(Math.max(ml,6),ox));oy=Math.max(-Math.max(mb,6),Math.min(Math.max(mt,6),oy));
+  const q=s*dpr;return[Math.round(ox*q)/q,Math.round(oy*q)/q];
+}
+function drawLayers(S,ox,oy){
+  ctx.save();ctx.beginPath();ctx.rect(ox,oy,W*S,H*S);ctx.clip();ctx.imageSmoothingEnabled=S<1;
+  lay.list.forEach((L,i)=>{
+    if(!L.img||!shows(i)||L.opacity<=0)return;
+    const [lx,ly]=offs(i),dx=ox+(L.x+lx)*S,dy=oy+(L.y+ly)*S;
+    const sx0=Math.max(0,Math.floor(-dx/S)),sy0=Math.max(0,Math.floor(-dy/S)),sx1=Math.min(L.width,Math.ceil((cv.width-dx)/S)),sy1=Math.min(L.height,Math.ceil((cv.height-dy)/S));
+    if(sx1<=sx0||sy1<=sy0)return;
+    ctx.globalAlpha=L.opacity;ctx.drawImage(L.img,sx0,sy0,sx1-sx0,sy1-sy0,dx+sx0*S,dy+sy0*S,(sx1-sx0)*S,(sy1-sy0)*S);
+  });
+  ctx.restore();
+}
+/* inspector: the topmost visible pixel under the pointer, and the layer it's on */
+function layerPick(p){
+  const fx=(p.x-x)/s,fy=(p.y-y)/s;if(fx<0||fy<0||fx>=W||fy>=H)return null;
+  for(let i=lay.list.length-1;i>=0;i--){
+    const L=lay.list[i];if(!L.data||!shows(i)||L.opacity<=0)continue;
+    const [lx,ly]=offs(i),u=Math.floor(fx-lx-L.x),v=Math.floor(fy-ly-L.y);
+    if(u<0||v<0||u>=L.width||v>=L.height)continue;
+    const o=(v*L.width+u)*4;if(!L.data[o+3])continue;
+    return{i:u+L.x,j:v+L.y,ox:lx,oy:ly,li:i,d:[L.data[o],L.data[o+1],L.data[o+2],L.data[o+3]]};
+  }
+  return{i:Math.floor(fx),j:Math.floor(fy),li:-1,d:[0,0,0,0]};
+}
+
+/* panel */
+function buildLyRows(){
+  const R=$('lyrows');R.innerHTML='';
+  for(let i=lay.list.length-1;i>=0;i--){const L=lay.list[i];
+    const row=el('div','lyrow');row.dataset.i=i;
+    const eye=el('button','lyeye');eye.setAttribute('aria-label','Show or hide '+L.name);
+    const th=document.createElement('canvas');th.className='lythumb';th.width=Math.min(W,160);th.height=Math.round(th.width*H/W);
+    const g=th.getContext('2d');g.imageSmoothingEnabled=false;g.drawImage(L.img,L.x*th.width/W,L.y*th.height/H,L.width*th.width/W,L.height*th.height/H);
+    const nm=el('div','lynm');nm.append(el('span',null,L.name),el('small',null,'depth '+(+L.depth).toFixed(2)));
+    const op=el('label','lyop'),rng=document.createElement('input'),pct=el('span',null,Math.round(L.opacity*100)+'%');
+    rng.type='range';rng.min=0;rng.max=100;rng.value=Math.round(L.opacity*100);rng.setAttribute('aria-label',L.name+' opacity');op.append(rng,pct);
+    rng.oninput=()=>{L.opacity=rng.value/100;pct.textContent=rng.value+'%';req();if(!lx3.hidden)buildStack()};
+    rng.onclick=e=>e.stopPropagation();
+    eye.onclick=e=>{e.stopPropagation();L.visible=!L.visible;if(lay.mode!=='all')lay.mode='all';lyRefresh()};
+    let last=0;row.onclick=()=>{const n=performance.now();if(n-last<320)lay.mode=lay.mode==='solo'?'all':'solo';last=n;lySelect(i)};
+    row.append(eye,th,nm,op);R.appendChild(row)}
+  $('lyn').textContent=lay.list.length+' layers';lyRefresh();
+}
+function lyRefresh(){
+  if(!lay)return;
+  for(const r of $('lyrows').children){const i=+r.dataset.i;r.classList.toggle('sel',i===lay.sel);r.classList.toggle('off',!shows(i));r.firstChild.textContent=lay.list[i].visible?'👁':'·'}
+  $('lystep').textContent=`${lay.sel+1} of ${lay.list.length} · ${lay.list[lay.sel].name}`;
+  for(const b of $('lyseg').children)b.setAttribute('aria-pressed',b.dataset.m===lay.mode);
+  const f=lay.list.reduce((a,L)=>Math.abs(L.depth-px.focal)<Math.abs(a.depth-px.focal)?L:a,lay.list[0]);
+  $('lyhint').textContent=`Focus: ${f.name}. Nearer layers slide more as you pan.`;
+  if(hov&&pinned&&settings.info)inspect(hov);
+  req();if(!lx3.hidden)buildStack();
+}
+function lySelect(i,scroll){if(!lay)return;lay.sel=Math.max(0,Math.min(lay.list.length-1,i));lyRefresh();if(scroll!==false){const r=$('lyrows').querySelector(`[data-i="${lay.sel}"]`);r&&r.scrollIntoView({block:'nearest'})}}
+function toggleLyPanel(v){if(!lay)return;lyEl.hidden=v===undefined?!lyEl.hidden:!v;lyBtn.setAttribute('aria-pressed',!lyEl.hidden);if(!lyEl.hidden)closeSettings()}
+lyBtn.onclick=e=>{e.stopPropagation();toggleLyPanel()};
+$('lyclose').onclick=()=>toggleLyPanel(false);
+for(const b of $('lyseg').children)b.onclick=()=>{lay.mode=b.dataset.m;lyRefresh()};
+$('lyup').onclick=()=>lySelect(lay.sel+1);$('lydown').onclick=()=>lySelect(lay.sel-1);
+
+/* exploded view: the layers spread apart in a tilted stack */
+let rx=58,rz=-32,xdrag=null,xglide=0;
+function buildStack(){
+  const stg=$('lyst');if(!lay||!lay.ready)return;
+  const side=!lyEl.hidden&&cw>=620,pw=Math.min((side?cw-300:cw)*.55,ch*.5*W/H),ph=pw*H/W,gap=+$('lygap').value*Math.min(1,pw/520);
+  stg.style.left=(side?(cw-300)/2+20:cw/2)+'px';stg.style.transform=`rotateX(${rx}deg) rotateZ(${rz}deg)`;stg.innerHTML='';
+  lay.list.forEach((L,i)=>{const p=el('div','lyplane'+(i===lay.sel?' sel':'')+(shows(i)?'':' dim'));
+    p.style.cssText=`width:${pw}px;height:${ph}px;left:${-pw/2}px;top:${-ph/2}px;transform:translateZ(${(i-(lay.list.length-1)/2)*gap}px)`+(shows(i)?`;opacity:${L.opacity}`:'');
+    const c=document.createElement('canvas'),k=Math.min(1,1200/Math.max(W,H));c.width=Math.round(W*k);c.height=Math.round(H*k);
+    const g=c.getContext('2d');g.imageSmoothingEnabled=k<1;g.drawImage(L.img,L.x*k,L.y*k,L.width*k,L.height*k);
+    p.append(c,el('div','lytag',L.name));p.dataset.i=i;stg.appendChild(p)});
+}
+function turn(){$('lyst').style.transform=`rotateX(${rx}deg) rotateZ(${rz}deg)`}
+function setExplode(v){
+  if(v&&(!lay||!lay.ready))return;lx3.hidden=!v;$('lyx').setAttribute('aria-pressed',!!v);
+  cancelAnimationFrame(xglide);if(v){unpin();buildStack()}
+}
+lx3.addEventListener('pointerdown',e=>{cancelAnimationFrame(xglide);lx3.setPointerCapture(e.pointerId);xdrag={x:e.clientX,y:e.clientY,rx,rz,moved:false,t:e.target,samples:[[performance.now(),rz,rx]]}});
+lx3.addEventListener('pointermove',e=>{if(!xdrag)return;const dx=e.clientX-xdrag.x,dy=e.clientY-xdrag.y;if(Math.hypot(dx,dy)>5)xdrag.moved=true;if(!xdrag.moved)return;
+  rz=xdrag.rz-dx*.3;rx=Math.max(0,Math.min(80,xdrag.rx-dy*.25));turn();const n=performance.now();xdrag.samples.push([n,rz,rx]);while(xdrag.samples.length>2&&n-xdrag.samples[0][0]>100)xdrag.samples.shift()});
+lx3.addEventListener('pointerup',e=>{
+  if(!xdrag)return;const d=xdrag;xdrag=null;
+  if(!d.moved){const p=document.elementFromPoint(e.clientX,e.clientY),pl=p&&p.closest('.lyplane');if(pl)lySelect(+pl.dataset.i);return}
+  // a flick keeps the stack turning, easing to a stop
+  const a=d.samples[0],b=d.samples[d.samples.length-1],dt=b[0]-a[0];if(!settings.momentum||reduce||dt<8||performance.now()-b[0]>60)return;
+  let vz=(b[1]-a[1])/dt,vx=(b[2]-a[2])/dt,prev=performance.now();
+  const step=t=>{const k=Math.min(40,t-prev);prev=t;rz+=vz*k;rx=Math.max(0,Math.min(80,rx+vx*k));turn();const f=Math.exp(-k/325);vz*=f;vx*=f;if(Math.hypot(vz,vx)>.003)xglide=requestAnimationFrame(step)};
+  xglide=requestAnimationFrame(step)});
+$('lygap').oninput=buildStack;
+$('lyx').onclick=()=>setExplode(lx3.hidden);
+
+/* parallax */
+function setParallax(v){px.on=v;$('lyp').setAttribute('aria-pressed',v);$('lypar').hidden=!v;if(!v)stopTilt();if(v&&pinned)unpin();req()}
+$('lyp').onclick=()=>setParallax(!px.on);
+$('lystr').oninput=()=>{px.str=$('lystr').value/100;req()};
+$('lyfocus').onclick=()=>{px.focal=lay.list[lay.sel].depth;lyRefresh()};
+function stopTilt(){px.tilt=null;$('lytilt').setAttribute('aria-pressed','false')}
+$('lytilt').onclick=async()=>{
+  if(px.tilt){stopTilt();req();return}
+  const note=m=>{$('lyhint').textContent=m};
+  if(!window.DeviceOrientationEvent){note('This device has no motion sensors.');return}
+  if(DeviceOrientationEvent.requestPermission){try{if(await DeviceOrientationEvent.requestPermission()!=='granted'){note('Motion access was declined. Allow it in Settings for this site.');return}}catch(e){note('Motion access couldn’t be requested.');return}}
+  px.tilt={x:0,y:0,sx:0,sy:0,base:null,got:false};$('lytilt').setAttribute('aria-pressed','true');
+  setTimeout(()=>{if(px.tilt&&!px.tilt.got){stopTilt();note('No motion readings arrived. This device or browser may not share them.')}},1500);
+  const tick=()=>{const T=px.tilt;if(!T)return;const nx=T.sx+(T.x-T.sx)*.12,ny=T.sy+(T.y-T.sy)*.12;   // smooth sensor jitter
+    if(Math.abs(nx-T.sx)+Math.abs(ny-T.sy)>1e-4){T.sx=nx;T.sy=ny;req()}requestAnimationFrame(tick)};requestAnimationFrame(tick);
+};
+addEventListener('deviceorientation',e=>{const T=px.tilt;if(!T||e.gamma==null)return;T.got=true;if(!T.base)T.base={g:e.gamma,b:e.beta};
+  T.x=Math.max(-1,Math.min(1,(e.gamma-T.base.g)/25));T.y=Math.max(-1,Math.min(1,(e.beta-T.base.b)/25))});
 
 window.__pz={view:()=>({s,x,y,cw,ch,dpr,fit:W?fitS():1}),settings:()=>settings};
 const resizeObs=new ResizeObserver(resize);resizeObs.observe(st);

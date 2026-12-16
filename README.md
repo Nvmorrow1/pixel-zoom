@@ -110,12 +110,50 @@ Your TIFF in the repo is never changed. Album cards mark these pieces "CMYK".
 
 CMYK values are shown as whole percentages. TIFF stores ink in 256 steps, so 50% can come back as 49.8% and display as 50.
 
+## Layered art
+
+A folder inside an album is a **layered piece**. Put one image per layer in it, named in order from bottom to top:
+
+```
+art/mountains/
+  album.txt
+  sunset-town.txt            optional: Title, Description, Artist, Date, Scale (as for an image)
+  sunset-town/
+    01-sky.png
+    02-clouds.png
+    03-mountains.png
+    04-hills.png
+    05-town.png
+    06-foreground.png
+    layers.txt               optional
+```
+
+Everywhere except the viewer's Layers panel, the piece looks like a single image: the build flattens the layers into a `composite.png` for shelves, thumbnails and the plain viewer.
+
+**layers.txt** sets each layer's name, whether it starts shown, its opacity, and its depth, one line per layer from bottom to top. Everything after the file name is optional:
+
+```
+# file | name | on/off | opacity | depth
+Canvas: 256x160
+01-sky.png        | Sky        | on  | 100% | 0
+02-clouds.png     | Clouds     | on  | 100% | 0.12
+06-foreground.png | Foreground | off | 80%  | 1
+```
+
+- **Depth** runs from 0 (farthest) to 1 (nearest) and drives parallax. Left out, depths are spread evenly from back to front.
+- **Canvas** is the size of the finished piece in art pixels. Left out, it's the smallest layer. Layers bigger than the canvas are centered on it, and the extra art around the edges shows when parallax shifts them, so a layer never reveals an empty edge.
+- Without a layers.txt, the layers are stacked in file-name order and all start shown.
+
+Every layer is cleaned up to 1× at the same scale, and CMYK TIFF layers are converted to RGB. To check the result, the sample album `art/mountains` holds a six-layer scene you can replace with your own.
+
 ## What the build checks
 
 Every commit is checked, and the reason shows in the Actions tab:
 
 - Images sitting directly in `art/` instead of an album folder (skipped, with a warning)
-- Folders nested inside albums (skipped, with a warning)
+- Folders inside albums with no images in them (skipped, with a warning)
+- A `layers.txt` line that names a missing file or has a value it can't read (warning)
+- Layers that look exported at different scales (rebuilt at one scale, with a warning)
 - Non-image files, or JPEGs (warning)
 - Files over 50 MB (the build fails, so nothing broken goes live)
 - A `.txt` that doesn't match any image name, usually a typo (warning)
@@ -147,6 +185,14 @@ Experimental features are **off by default**. Each visitor can turn them on unde
 - **Settings:** Mode, Mood (three five-note scales that never clash), Tempo, Volume and an optional Pulse.
 
 Turning Sound on adds a ♪ button to the toolbar. Browsers only allow audio after a tap, so it never starts by itself. On iPhone the ringer switch must be on.
+
+**Layers.** For layered pieces (see [Layered art](#layered-art)), adds a ◫ button that opens the Layers panel:
+
+- **Show and hide** each layer, set its opacity, and pick a layer. Double-tap a layer to show it alone.
+- **All, Solo, Build up:** show the layers that are switched on, only the selected one, or the selected one and everything under it. Step through with ◀ ▶ to watch the piece build up.
+- **Pixel info** names the layer of the pixel you read, and tapping a pixel selects its layer.
+- **Explode** spreads the layers apart in a tilted 3D stack. Drag to turn it (a flick keeps it turning), use Gap to spread it, and tap a layer to select it.
+- **Parallax** shifts layers by their depth as you pan, including during a flick's glide. Nearer layers slide more. **Focus on selected** makes the selected layer the still one, **Strength** sets how far layers move, and **Use tilt** moves them as you tilt a phone or tablet. Shifts land on whole screen pixels, so layers glide smoothly and stay crisp.
 
 ## Versioning
 
@@ -185,6 +231,7 @@ Then open http://localhost:8000. Run the script without `--out` to only check fo
 | Pin a pixel | Click (again to unpin) | Tap | `Esc` unpins |
 | Copy a value | Click HEX / RGB / HSB / CMYK | Tap the value | |
 | Back to album | ← button | ← button | `Esc` |
+| Layers panel (experimental) | ◫ button | ◫ button | `L`; `,` / `.` step; `E` explode; `P` parallax |
 
 The ⚙ settings panel turns **momentum panning** on or off (with Short, Medium, Long or Endless glide; Endless settles into a slow drift that continues until an edge or a touch), shows or hides **pixel info**, and toggles the **pixel grid**. Settings are saved in each visitor's browser. Momentum applies to dragging only; trackpad zoom keeps the device's own momentum. With the system "reduce motion" setting on, panning never glides.
 
