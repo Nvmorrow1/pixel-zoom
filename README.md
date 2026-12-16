@@ -134,6 +134,18 @@ Every commit is checked, and the reason shows in the Actions tab:
 - Git keeps every version forever. Deleting an image removes it from the site but not from the repository's history.
 - GitHub Pages limits: the published site can be up to 1 GB, with a soft limit of 100 GB of bandwidth a month.
 
+## Versioning
+
+The site uses [semantic versioning](https://semver.org). The current version is in `VERSION`, and the history is in `CHANGELOG.md`. The ⚙ settings panel shows it, along with the build (the commit it was published from), so you can tell at a glance which version a visitor is seeing.
+
+With each update to the viewer or build, raise the number in `VERSION` and add a line to `CHANGELOG.md`:
+
+- **PATCH** (1.4.0 → 1.4.1) for fixes and tweaks
+- **MINOR** (1.4.0 → 1.5.0) for new features
+- **MAJOR** (1.4.0 → 2.0.0) for changes to how art is published, such as a new folder layout
+
+Adding or changing art doesn't need a new version. The build ID changes on every publish anyway.
+
 ## Previewing locally
 
 ```

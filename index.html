@@ -132,6 +132,8 @@ main.wrap{padding-top:8px}
 .seg button[aria-checked=true]{background:#ecebf2;color:#16141d}
 .seg[aria-disabled=true]{opacity:.4;pointer-events:none}
 .sets .keys{margin:4px 10px 4px;font-size:12px;color:#8d8a98}
+.sets .ver{margin:6px 10px 2px;padding-top:8px;border-top:1px solid #ffffff1a;font:500 12px/1.4 ui-monospace,SFMono-Regular,Menlo,monospace;color:#a4a1ae}
+.sets .ver[hidden]{display:none}
 @media(max-width:620px){.bar input,.sep{display:none}.bar button{width:40px}.ttl h2{font-size:17px}}
 </style></head><body>
 
@@ -185,6 +187,7 @@ main.wrap{padding-top:8px}
     <label class="row"><span><b>Pixel info</b><small>Color values on hover or tap</small></span><input class="tg" type="checkbox" id="s-info" role="switch"></label>
     <label class="row"><span><b>Pixel grid</b><small>Lines between pixels when zoomed in</small></span><input class="tg" type="checkbox" id="s-grid" role="switch"></label>
     <p class="keys">Saved on this device. Keyboard: G grid, Esc closes.</p>
+    <p class="ver" id="ver" hidden></p>
   </div>
 </div>
 
@@ -266,6 +269,7 @@ async function loadGallery(){
     return;
   }
   siteTitle=data.title||siteTitle;
+  if(data.version){const v=$('ver');v.textContent='Version '+data.version+(data.build?' · build '+data.build:'');v.hidden=false}
   data.albums=(Array.isArray(data.albums)?data.albums:[]).filter(a=>a&&a.id&&Array.isArray(a.art)&&a.art.length);
   $('crumb').textContent='← '+siteTitle;
   if(!data.albums.length){setHeader('home',siteTitle,data.description,'',false);showMsg('No art yet. Add a folder inside <code>art/</code> and put PNGs in it.');return}
