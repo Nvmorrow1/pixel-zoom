@@ -8,6 +8,10 @@ Versions follow [semantic versioning](https://semver.org): **MAJOR.MINOR.PATCH**
 
 The current version is in `VERSION` and shows at the bottom of the viewer's ⚙ settings panel.
 
+## 1.5.1 (2026-12-16)
+- Sound: the music box and hums now re-check the view on every tick, so they follow any pan, glide or zoom, including momentum, without needing another touch.
+- Safari trackpad pinch (iPad and Mac) now zooms the art itself, with a short zoom glide after release, instead of zooming the whole page.
+
 ## 1.5.0 (2026-12-16)
 - New **Experimental** section in the settings panel. Experimental features are off by default.
 - Experimental **Sound**: hear the art. Solid colors hum, detailed areas plink, and zoom moves the undertone through in-tune steps. In Music box mode the view is read like a score, and each sounding shape's pixels light up. Turning it on adds a ♪ button to play and stop. Mode, mood, tempo, volume and an optional pulse live in settings.
