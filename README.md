@@ -151,11 +151,15 @@ Then open http://localhost:8000. Run the script without `--out` to only check fo
 | Zoom | Scroll, pinch, double-click (shift: out) | Pinch, double-tap | `+` / `-` |
 | Pan | Drag | Drag | Arrow keys |
 | Fit / actual size | Fit, 1:1 buttons | Fit, 1:1 buttons | `0` / `1` |
-| Pixel grid | # button | # button | `G` |
+| Pan with momentum | Drag and release (flick) | Flick | |
+| Settings | ⚙ button | ⚙ button | `Esc` closes |
+| Pixel grid | ⚙ → Pixel grid | ⚙ → Pixel grid | `G` |
 | Previous / next piece | ‹ › buttons | ‹ › buttons | `[` / `]` |
 | Read a pixel's color | Hover | Tap | |
 | Pin a pixel | Click (again to unpin) | Tap | `Esc` unpins |
 | Copy a value | Click HEX / RGB / HSB / CMYK | Tap the value | |
 | Back to album | ← button | ← button | `Esc` |
+
+The ⚙ settings panel turns **momentum panning** on or off (with Short, Medium or Long glide), shows or hides **pixel info**, and toggles the **pixel grid**. Settings are saved in each visitor's browser. Momentum applies to dragging only; trackpad zoom keeps the device's own momentum. With the system "reduce motion" setting on, panning never glides.
 
 The pixel inspector shows each pixel's position and its color as HEX, RGB, HSB and CMYK, plus alpha for see-through pixels. For CMYK TIFFs, CMYK is the original value from the file. For other images it's a simple conversion without a print profile, so it's marked ≈ and can differ from Photoshop's numbers.
