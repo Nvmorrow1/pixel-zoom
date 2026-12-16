@@ -8,6 +8,9 @@ Versions follow [semantic versioning](https://semver.org): **MAJOR.MINOR.PATCH**
 
 The current version is in `VERSION` and shows at the bottom of the viewer's ⚙ settings panel.
 
+## 1.7.1 (2026-12-16)
+- Layers, Use tilt: parallax now follows the device's rotation with the gyroscope, like a phone's wallpaper parallax, so turning left and right while holding the device upright moves the layers too. Readings are turned to match the screen's rotation, so an iPad held sideways moves the right way. The view eases back to center when you hold still and re-centers when you rotate the device. Devices without a gyroscope use gravity.
+
 ## 1.7.0 (2026-12-16)
 - Layered art: a folder inside an album is a piece made of layers, one image per layer, with an optional `layers.txt` for names, starting visibility, opacity, depth and canvas size. The build cleans every layer to 1× at one shared scale and writes a flattened `composite.png` for shelves, thumbnails and the plain viewer.
 - Layers (experimental, off by default in ⚙ → Experimental): a ◫ button opens a panel to show, hide and set the opacity of each layer, and to view them All, Solo or Build up while stepping through. Pixel info names a pixel's layer and tapping selects it.

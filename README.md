@@ -192,7 +192,7 @@ Turning Sound on adds a ♪ button to the toolbar. Browsers only allow audio aft
 - **All, Solo, Build up:** show the layers that are switched on, only the selected one, or the selected one and everything under it. Step through with ◀ ▶ to watch the piece build up.
 - **Pixel info** names the layer of the pixel you read, and tapping a pixel selects its layer.
 - **Explode** spreads the layers apart in a tilted 3D stack. Drag to turn it (a flick keeps it turning), use Gap to spread it, and tap a layer to select it.
-- **Parallax** shifts layers by their depth as you pan, including during a flick's glide. Nearer layers slide more. **Focus on selected** makes the selected layer the still one, **Strength** sets how far layers move, and **Use tilt** moves them as you tilt a phone or tablet. Shifts land on whole screen pixels, so layers glide smoothly and stay crisp.
+- **Parallax** shifts layers by their depth as you pan, including during a flick's glide. Nearer layers slide more. **Focus on selected** makes the selected layer the still one, **Strength** sets how far layers move, and **Use tilt** moves them as you turn or tip a phone or tablet, like its wallpaper parallax, and eases back to center when you hold still. Shifts land on whole screen pixels, so layers glide smoothly and stay crisp.
 
 ## Versioning
 

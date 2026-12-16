@@ -894,16 +894,42 @@ $('lytilt').onclick=async()=>{
   if(px.tilt){stopTilt();req();return}
   const note=m=>{$('lyhint').textContent=m};
   if(!window.DeviceOrientationEvent){note('This device has no motion sensors.');return}
+  if(window.DeviceMotionEvent&&DeviceMotionEvent.requestPermission){try{await DeviceMotionEvent.requestPermission()}catch(e){}}   // the gyroscope
   if(DeviceOrientationEvent.requestPermission){try{if(await DeviceOrientationEvent.requestPermission()!=='granted'){note('Motion access was declined. Allow it in Settings for this site.');return}}catch(e){note('Motion access couldn’t be requested.');return}}
   px.tilt={x:0,y:0,sx:0,sy:0,base:null,got:false};$('lytilt').setAttribute('aria-pressed','true');
   setTimeout(()=>{if(px.tilt&&!px.tilt.got){stopTilt();note('No motion readings arrived. This device or browser may not share them.')}},1500);
-  const tick=()=>{const T=px.tilt;if(!T)return;const nx=T.sx+(T.x-T.sx)*.12,ny=T.sy+(T.y-T.sy)*.12;   // smooth sensor jitter
+  const tick=()=>{const T=px.tilt;if(!T)return;const nx=T.sx+(T.x-T.sx)*.35,ny=T.sy+(T.y-T.sy)*.35;   // light smoothing: steady, but tied to the hand
     if(Math.abs(nx-T.sx)+Math.abs(ny-T.sy)>1e-4){T.sx=nx;T.sy=ny;req()}requestAnimationFrame(tick)};requestAnimationFrame(tick);
 };
-addEventListener('deviceorientation',e=>{const T=px.tilt;if(!T||e.gamma==null)return;T.got=true;if(!T.base)T.base={g:e.gamma,b:e.beta};
-  T.x=Math.max(-1,Math.min(1,(e.gamma-T.base.g)/25));T.y=Math.max(-1,Math.min(1,(e.beta-T.base.b)/25))});
+/* Tilt follows the device's rotation, like the parallax on a phone's wallpaper. The
+   gyroscope senses every turn, including turning left and right while held upright, which
+   gravity alone can't see. The turn eases back to center over a few seconds, so holding
+   still re-centers the view. Sensors report against the device's portrait shape, so
+   readings are turned by the screen's rotation (an iPad held sideways). Devices without a
+   gyroscope fall back to gravity: the direction of "up" in screen coordinates. */
+const screenAngle=()=>((screen.orientation&&screen.orientation.angle)??window.orientation??0)*Math.PI/180;
+addEventListener('devicemotion',e=>{
+  const T=px.tilt,r=e.rotationRate;if(!T||!r||(r.beta==null&&r.gamma==null))return;T.got=T.gyro=true;
+  const now=performance.now(),dt=T.t?Math.min(.1,(now-T.t)/1000):0;T.t=now;
+  const a=screenAngle(),rx=r.beta||0,ry=r.gamma||0;   // degrees per second about the device's x and y axes
+  const aroundX=rx*Math.cos(a)-ry*Math.sin(a),aroundY=rx*Math.sin(a)+ry*Math.cos(a);   // about the screen's axes
+  const f=Math.exp(-dt/2.5);T.ax=(T.ax||0)*f+aroundY*dt;T.ay=(T.ay||0)*f+aroundX*dt;
+  const D=20;   // about 20 degrees of turn moves layers fully
+  T.x=Math.max(-1,Math.min(1,T.ax/D));T.y=Math.max(-1,Math.min(1,T.ay/D));
+});
+addEventListener('deviceorientation',e=>{
+  const T=px.tilt;if(!T||T.gyro||e.gamma==null||e.beta==null)return;T.got=true;
+  const B=e.beta*Math.PI/180,G=e.gamma*Math.PI/180,ux=-Math.cos(B)*Math.sin(G),uy=Math.sin(B),a=screenAngle();
+  const sx=ux*Math.cos(a)-uy*Math.sin(a),sy=ux*Math.sin(a)+uy*Math.cos(a);
+  if(!T.base)T.base={sx,sy};   // wherever you hold it when tilt starts is the center
+  const K=2.4;   // about 25 degrees of tilt moves layers fully
+  T.x=Math.max(-1,Math.min(1,-(sx-T.base.sx)*K));T.y=Math.max(-1,Math.min(1,(sy-T.base.sy)*K));
+});
+const recenter=()=>{if(px.tilt){px.tilt.base=null;px.tilt.ax=px.tilt.ay=0}};   // turning the device re-centers
+if(screen.orientation)screen.orientation.addEventListener('change',recenter);addEventListener('orientationchange',recenter);
 
-window.__pz={view:()=>({s,x,y,cw,ch,dpr,fit:W?fitS():1}),settings:()=>settings};
+window.__pz={view:()=>({s,x,y,cw,ch,dpr,fit:W?fitS():1}),settings:()=>settings,
+  parallax:()=>({tilt:px.tilt&&{x:px.tilt.x,y:px.tilt.y},offs:lay&&lay.ready?lay.list.map((_,i)=>offs(i)):[]})};   // read-only, for checks
 const resizeObs=new ResizeObserver(resize);resizeObs.observe(st);
 loadGallery();
 }
