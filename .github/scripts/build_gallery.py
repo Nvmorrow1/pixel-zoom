@@ -6,6 +6,22 @@ Each folder inside art/ is an album. Optional text files add titles:
   art/<album>/album.txt     Title / Description / Cover / Order for an album
   art/<album>/<image>.txt   Title / Description / Artist / Date for one image
 
+A folder inside an album is a layered piece (see the Layers setting in the
+viewer). Put one image per layer in it, named in order bottom to top
+(01-sky.png, 02-hills.png...), and optionally:
+
+  art/<album>/<piece>.txt          Title / Description / Artist / Date / Scale, as for an image
+  art/<album>/<piece>/layers.txt   one line per layer, bottom to top:
+                                   file | name | on/off | opacity | depth
+                                   plus "Canvas: 256x160" to set the canvas size
+
+Every part after the file name is optional. Depth runs from 0 (farthest) to 1
+(nearest) and drives parallax; it's spread evenly when left out. Layers larger
+than the canvas are centered on it, and the extra art around the edges is shown
+when parallax shifts the layer. The build writes each layer at 1x plus a
+flattened composite.png, which is what thumbnails, shelves and the plain viewer
+show.
+
 The script scans those folders, writes gallery.json, and copies the site
 into an output folder that GitHub Pages serves. It also catches common
 upload mistakes and explains them in plain English.
@@ -149,7 +165,9 @@ def scan_album(folder, album_id):
         if f.name.startswith("."):
             continue
         if f.is_dir():
-            warn(f'"{frel}" is a folder inside an album. Albums are one level deep, so it was skipped.')
+            piece = scan_layered(f, used)
+            if piece:
+                pieces.append(piece)
             continue
         ext = f.suffix.lower()
         if ext == ".txt" or f.stem.lower().endswith("-thumb"):
@@ -182,6 +200,7 @@ def scan_album(folder, album_id):
             "title": meta.get("title") or nice_title(f.stem),
             "file": frel,
             "date": meta.get("date") or added_date(f),
+            "_stem": frel.rsplit(".", 1)[0],
         }
         if size:
             piece["width"], piece["height"] = size
@@ -196,7 +215,7 @@ def scan_album(folder, album_id):
         pieces.append(piece)
 
     for t in folder.glob("*.txt"):
-        if t.name != "album.txt" and not any(p["file"].rsplit(".", 1)[0] == t.with_suffix("").relative_to(ROOT).as_posix() for p in pieces):
+        if t.name != "album.txt" and not any(p["_stem"] == t.with_suffix("").relative_to(ROOT).as_posix() for p in pieces):
             warn(f'"{t.relative_to(ROOT).as_posix()}" doesn\'t match any image name in its folder, so it was ignored.')
 
     if not pieces:
@@ -229,6 +248,114 @@ def scan_album(folder, album_id):
         except ValueError:
             warn(f'Order "{info["order"]}" in {rel}/album.txt should be a number, like 1 or 2. Ignored.')
     return album
+
+
+# ---------- layered pieces ----------
+
+def layer_name(stem):
+    """'03-far_hills' -> 'Far hills'."""
+    return nice_title(re.sub(r"^[\d\s._-]+", "", stem) or stem)
+
+
+def natural(name):
+    return [int(s) if s.isdigit() else s.lower() for s in re.split(r"(\d+)", name)]
+
+
+def scan_layered(folder, used):
+    """A folder inside an album: one image per layer, bottom to top."""
+    rel = folder.relative_to(ROOT).as_posix()
+    imgs = sorted((g for g in folder.iterdir() if g.is_file() and not g.name.startswith(".")
+                   and g.suffix.lower() in IMAGE_EXT | TIFF_EXT | BLURRY_EXT), key=lambda g: natural(g.name))
+    if not imgs:
+        warn(f'"{rel}" is a folder with no images in it, so it was skipped. A folder inside an album is a layered piece: put one image per layer in it.')
+        return None
+    for g in folder.iterdir():
+        if g.is_dir():
+            warn(f'"{g.relative_to(ROOT).as_posix()}" is a folder inside a layered piece. Layers are images, so it was skipped.')
+    for g in imgs:
+        if g.suffix.lower() in BLURRY_EXT:
+            warn(f'"{g.relative_to(ROOT).as_posix()}" is a JPEG, which blurs pixel edges. PNG keeps them sharp.')
+        if g.suffix.lower() in TIFF_EXT and not HAVE_PIL:
+            error(f'"{g.relative_to(ROOT).as_posix()}" is a TIFF, which needs Pillow to convert (pip install pillow numpy).')
+
+    # layers.txt: file | name | on/off | opacity | depth, plus Canvas: WxH
+    spec, order, canvas = {}, [], None
+    lt = folder / "layers.txt"
+    if lt.is_file():
+        by_name = {g.name.lower(): g for g in imgs}
+        for n, raw in enumerate(lt.read_text(encoding="utf-8-sig", errors="replace").splitlines(), 1):
+            line = raw.split("#", 1)[0].strip()
+            if not line:
+                continue
+            m = re.match(r"^canvas\s*:\s*(\d+)\s*[x×]\s*(\d+)$", line, re.I)
+            if m:
+                canvas = (int(m.group(1)), int(m.group(2)))
+                continue
+            parts = [s.strip() for s in line.split("|")]
+            g = by_name.get(parts[0].lower())
+            if not g:
+                warn(f'Line {n} of {rel}/layers.txt names "{parts[0]}", which isn\'t an image in that folder. Ignored.')
+                continue
+            L = {}
+            if len(parts) > 1 and parts[1]:
+                L["name"] = parts[1]
+            if len(parts) > 2 and parts[2]:
+                v = parts[2].lower()
+                if v in {"on", "yes", "visible", "show", "shown", "true"}:
+                    L["visible"] = True
+                elif v in {"off", "no", "hidden", "hide", "false"}:
+                    L["visible"] = False
+                else:
+                    warn(f'Line {n} of {rel}/layers.txt: "{parts[2]}" should be on or off. Ignored.')
+            for k, i, lo, hi, pct in (("opacity", 3, 0, 1, True), ("depth", 4, 0, 1, False)):
+                if len(parts) > i and parts[i]:
+                    try:
+                        v = float(parts[i].rstrip("%"))
+                        if pct and (parts[i].endswith("%") or v > 1):
+                            v /= 100
+                        L[k] = min(hi, max(lo, v))
+                    except ValueError:
+                        warn(f'Line {n} of {rel}/layers.txt: {k} "{parts[i]}" should be a number. Ignored.')
+            spec[g] = L
+            if g not in order:
+                order.append(g)
+        rest = [g for g in imgs if g not in order]
+        if order and rest:
+            warn(f'{rel}/layers.txt doesn\'t list {", ".join(g.name for g in rest)}, so they were put on top.')
+        imgs = order + rest
+
+    meta = read_info(folder.with_suffix(".txt"))
+    pid, n = slug(folder.name), 2
+    while pid in used:
+        pid, n = f"{slug(folder.name)}-{n}", n + 1
+    used.add(pid)
+    count = len(imgs)
+    layers = []
+    for i, g in enumerate(imgs):
+        L = spec.get(g, {})
+        layers.append({
+            "src": g.relative_to(ROOT).as_posix(),
+            "name": L.get("name") or layer_name(g.stem),
+            "visible": L.get("visible", True),
+            "opacity": round(L.get("opacity", 1.0), 3),
+            "depth": round(L.get("depth", i / (count - 1) if count > 1 else 0.0), 3),
+        })
+    piece = {
+        "id": pid,
+        "title": meta.get("title") or nice_title(folder.name),
+        "file": f"{rel}/composite.png",
+        "date": meta.get("date") or max(added_date(g) for g in imgs),
+        "_stem": rel,
+        "_layers": layers,
+    }
+    if canvas:
+        piece["_canvas"] = canvas
+    for k in ("description", "artist"):
+        if meta.get(k):
+            piece[k] = meta[k]
+    if meta.get("scale"):
+        piece["_scale"] = meta["scale"]
+    return piece
 
 
 # ---------- pixel-scale cleanup ----------
@@ -369,6 +496,56 @@ def cmyk_table(cmyk, rgba):
     return {"width": w, "height": h, "palette": palette, "runs": runs}
 
 
+def build_layered(p, out, override):
+    """Clean every layer to 1x at one shared scale, place them on the canvas,
+    and write the layers plus a flattened composite.png."""
+    rel = p["file"].rsplit("/", 1)[0]
+    arrays = [load_art(ROOT / L["src"])[0] for L in p["_layers"]]
+    grids = [detect_grid(a, override, L["src"]) for a, L in zip(arrays, p["_layers"])]
+    found = sorted(g[1] for g in grids if g)
+    scale = None
+    if found:
+        scale = found[len(found) // 2]
+        if found[-1] - found[0] > 0.05 * scale:
+            warn(f'The layers in "{rel}" look like they were exported at different scales '
+                 f'({", ".join(f"{v:.2f}" for v in found)}). All were rebuilt at {scale:.2f}. '
+                 'Export every layer at the same size, or set "Scale:" in its .txt.')
+        for i, a in enumerate(arrays):
+            g = grids[i] if grids[i] and abs(grids[i][1] - scale) <= 0.05 * scale else detect_grid(a, f"{scale}", p["_layers"][i]["src"])
+            if g:
+                arrays[i] = g[0](a)
+    sizes = [(a.shape[1], a.shape[0]) for a in arrays]
+    cw, ch = p.pop("_canvas", None) or (min(w for w, _ in sizes), min(h for _, h in sizes))
+    comp = Image.new("RGBA", (cw, ch), (0, 0, 0, 0))
+    meta, names = [], set()
+    for L, a, (w, h) in zip(p["_layers"], arrays, sizes):
+        ox, oy = (cw - w) // 2, (ch - h) // 2   # bigger layers are centered: the extra is overscan for parallax
+        stem = slug(Path(L["src"]).stem)
+        while stem in names or stem == "composite":
+            stem += "-layer"
+        names.add(stem)
+        dest = out / rel / f"{stem}.png"
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        im = Image.fromarray(np.ascontiguousarray(a), "RGBA")
+        im.save(dest)
+        if L["visible"] and L["opacity"] > 0:
+            lay = Image.new("RGBA", (cw, ch), (0, 0, 0, 0))
+            lay.paste(im, (ox, oy))
+            if L["opacity"] < 1:
+                al = np.asarray(lay).copy()
+                al[..., 3] = (al[..., 3] * L["opacity"]).round().astype(np.uint8)
+                lay = Image.fromarray(al, "RGBA")
+            comp = Image.alpha_composite(comp, lay)
+        meta.append({"file": f"{rel}/{stem}.png", "name": L["name"], "visible": L["visible"],
+                     "opacity": L["opacity"], "depth": L["depth"], "x": ox, "y": oy, "width": w, "height": h})
+    comp.save(out / rel / "composite.png")
+    p["width"], p["height"], p["layers"] = cw, ch, meta
+    if scale:
+        p["scale"] = round(scale, 2)
+    del p["_layers"]
+    print(f'Built layered piece "{rel}": {len(meta)} layers on a {cw}x{ch} canvas' + (f', rebuilt at 1x from {scale:.2f}.' if scale else '.'))
+
+
 def build():
     site = read_info(ROOT / "site.txt")
     if not ART.is_dir():
@@ -444,8 +621,21 @@ def main():
             warn("Pillow and NumPy aren't installed, so upscaled art is published as uploaded. Run: pip install pillow numpy")
         for album in data["albums"]:
             renamed = {}
+            kept = []
             for p in album["art"]:
                 override = p.pop("_scale", None)
+                p.pop("_stem", None)
+                if p.get("_layers"):
+                    if not HAVE_PIL:
+                        warn(f'"{p["file"].rsplit("/", 1)[0]}" is a layered piece, which needs Pillow to build (pip install pillow numpy). Skipped.')
+                        continue
+                    try:
+                        build_layered(p, out, override)
+                        kept.append(p)
+                    except Exception as e:  # a bad piece should never stop the site
+                        warn(f'Couldn\'t build the layered piece "{p["file"].rsplit("/", 1)[0]}" ({e}). Skipped.')
+                    continue
+                kept.append(p)
                 if p.get("thumb"):
                     dest = out / p["thumb"]
                     dest.parent.mkdir(parents=True, exist_ok=True)
@@ -487,6 +677,7 @@ def main():
                     dest = out / p["file"]
                     dest.parent.mkdir(parents=True, exist_ok=True)
                     shutil.copy2(src, dest)
+            album["art"] = kept
             album["cover"] = renamed.get(album["cover"], album["cover"])
         for w in warnings[len_before:]:
             print(f"::warning::{w}" if IN_ACTIONS else f"WARNING: {w}")
@@ -495,7 +686,8 @@ def main():
     else:
         for album in data["albums"]:
             for p in album["art"]:
-                p.pop("_scale", None)
+                for k in ("_scale", "_stem", "_layers", "_canvas"):
+                    p.pop(k, None)
         print(f"OK: {len(data['albums'])} album(s), {count} piece(s).")
 
 

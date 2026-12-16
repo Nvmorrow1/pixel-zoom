@@ -8,6 +8,13 @@ Versions follow [semantic versioning](https://semver.org): **MAJOR.MINOR.PATCH**
 
 The current version is in `VERSION` and shows at the bottom of the viewer's ⚙ settings panel.
 
+## 1.7.0 (2026-12-16)
+- Layered art: a folder inside an album is a piece made of layers, one image per layer, with an optional `layers.txt` for names, starting visibility, opacity, depth and canvas size. The build cleans every layer to 1× at one shared scale and writes a flattened `composite.png` for shelves, thumbnails and the plain viewer.
+- Layers (experimental, off by default in ⚙ → Experimental): a ◫ button opens a panel to show, hide and set the opacity of each layer, and to view them All, Solo or Build up while stepping through. Pixel info names a pixel's layer and tapping selects it.
+- Explode: the layers spread apart in a tilted 3D stack you can turn with momentum.
+- Parallax: layers shift by depth as you pan or tilt, in whole screen pixels so they glide and stay crisp. Layers larger than the canvas supply the edge art that parallax reveals.
+- New sample album, Mountains, with a six-layer scene.
+
 ## 1.6.0 (2026-12-16)
 - Sound (experimental), Music box: rebuilt around a read head. It sweeps the view one pixel column at a time, like a stylus, and reads the whole column the same way everywhere, with no shape detection:
   - the filled heights in the column are a chord (higher on screen is higher in pitch; color nudges each note)
