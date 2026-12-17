@@ -182,7 +182,7 @@ main.wrap{padding-top:8px}
 .lyx3{position:absolute;inset:0;background:var(--stage);perspective:1600px;overflow:hidden;touch-action:none;cursor:grab;z-index:1}
 .lyst{position:absolute;top:48%;transform-style:preserve-3d}
 .lyplane{position:absolute;background:#ffffff08;outline:1px solid #ffffff2e;transition:opacity .2s}
-.lyplane canvas{display:block;width:100%;height:100%;image-rendering:pixelated}
+.lyplane{overflow:visible}.lyplane img{position:absolute;image-rendering:pixelated;pointer-events:none;-webkit-user-select:none;user-select:none}.lyplane .lyclip{position:absolute;inset:0;overflow:hidden}
 .lyplane.sel{outline:2px solid var(--acc)}.lyplane.dim{opacity:.16}
 .lytag{position:absolute;left:0;top:0;transform:translate(-100%,0) translateX(-10px);background:rgba(16,14,22,.9);border:1px solid #ffffff1f;padding:3px 8px;border-radius:8px;font-size:12px;white-space:nowrap}
 .lyplane.sel .lytag{border-color:var(--acc);color:#ffb3ad}
@@ -455,7 +455,7 @@ function draw(){
   const sx0=Math.max(0,Math.floor(-ox/S)),sy0=Math.max(0,Math.floor(-oy/S));
   const sx1=Math.min(W,Math.ceil((cv.width-ox)/S)),sy1=Math.min(H,Math.ceil((cv.height-oy)/S));
   if(sx1>sx0&&sy1>sy0){
-    if(lay&&lay.ready)drawLayers(S,ox,oy);
+    if(lay&&lay.ready&&drawLayers(S,ox,oy)){}
     else if(levels)drawTiles(S,ox,oy);
     else{ctx.imageSmoothingEnabled=S<1;ctx.drawImage(src,sx0,sy0,sx1-sx0,sy1-sy0,ox+sx0*S,oy+sy0*S,(sx1-sx0)*S,(sy1-sy0)*S)}
     if(grid&&S>=10){
@@ -773,11 +773,15 @@ function loadLayers(a,tok){
   lay={list,sel:list.length-1,mode:'all',ready:false};
   // focus plane: the layer nearest the middle depth, so near layers move one way and far ones the other
   px.focal=list.reduce((a,L)=>Math.abs(L.depth-.5)<Math.abs(a.depth-.5)?L:a,list[0]).depth;
+  // Only the images themselves are kept. No full-size canvas or pixel copy per layer: iPad
+  // Safari caps a page's canvas memory, and ten big layers copied twice each blow past it.
+  // The inspector reads single pixels on demand instead (layerPixel).
+  let failed=0;
+  const done=()=>{if(--left)return;if(failed===list.length){lay=null;status.textContent='Couldn\'t load the layers. Showing the flattened image.';return}
+    lay.ready=true;buildLyRows();req()};
   list.forEach(L=>{const im=new Image();im.decoding='async';
-    im.onload=()=>{if(tok!==loadToken)return;L.img=im;
-      try{const c=document.createElement('canvas');c.width=L.width;c.height=L.height;const g=c.getContext('2d',{willReadFrequently:true});g.drawImage(im,0,0);L.data=g.getImageData(0,0,L.width,L.height).data}catch(e){}
-      if(--left===0){lay.ready=true;buildLyRows();req()}};
-    im.onerror=()=>{if(tok===loadToken)status.textContent='Couldn\'t load layer '+L.file};
+    im.onload=()=>{if(tok!==loadToken)return;L.img=im;done()};
+    im.onerror=()=>{if(tok!==loadToken)return;failed++;L.opacity=0;done()};   // a missing layer is skipped, not fatal
     im.src=L.file});
 }
 function resetLayers(){lay=null;setExplode(false);lyEl.hidden=true;lyBtn.setAttribute('aria-pressed','false');syncLyBtn()}
@@ -795,6 +799,7 @@ function offs(i){
   const q=s*dpr;return[Math.round(ox*q)/q,Math.round(oy*q)/q];
 }
 function drawLayers(S,ox,oy){
+  if(lay.list.some((L,i)=>L.img&&shows(i)&&!(L.img.complete&&L.img.naturalWidth)))return false;   // not drawable yet: show the flattened image
   ctx.save();ctx.beginPath();ctx.rect(ox,oy,W*S,H*S);ctx.clip();ctx.imageSmoothingEnabled=S<1;
   lay.list.forEach((L,i)=>{
     if(!L.img||!shows(i)||L.opacity<=0)return;
@@ -803,17 +808,19 @@ function drawLayers(S,ox,oy){
     if(sx1<=sx0||sy1<=sy0)return;
     ctx.globalAlpha=L.opacity;ctx.drawImage(L.img,sx0,sy0,sx1-sx0,sy1-sy0,dx+sx0*S,dy+sy0*S,(sx1-sx0)*S,(sy1-sy0)*S);
   });
-  ctx.restore();
+  ctx.restore();return true;
 }
+/* one pixel of a layer, read through the gallery's shared 1x1 canvas (probe) */
+function layerPixel(L,u,v){try{pctx.clearRect(0,0,1,1);pctx.drawImage(L.img,u,v,1,1,0,0,1,1);return pctx.getImageData(0,0,1,1).data}catch(e){return null}}
 /* inspector: the topmost visible pixel under the pointer, and the layer it's on */
 function layerPick(p){
   const fx=(p.x-x)/s,fy=(p.y-y)/s;if(fx<0||fy<0||fx>=W||fy>=H)return null;
   for(let i=lay.list.length-1;i>=0;i--){
-    const L=lay.list[i];if(!L.data||!shows(i)||L.opacity<=0)continue;
+    const L=lay.list[i];if(!L.img||!shows(i)||L.opacity<=0)continue;
     const [lx,ly]=offs(i),u=Math.floor(fx-lx-L.x),v=Math.floor(fy-ly-L.y);
     if(u<0||v<0||u>=L.width||v>=L.height)continue;
-    const o=(v*L.width+u)*4;if(!L.data[o+3])continue;
-    return{i:u+L.x,j:v+L.y,ox:lx,oy:ly,li:i,d:[L.data[o],L.data[o+1],L.data[o+2],L.data[o+3]]};
+    const d=layerPixel(L,u,v);if(!d||!d[3])continue;
+    return{i:u+L.x,j:v+L.y,ox:lx,oy:ly,li:i,d:[d[0],d[1],d[2],d[3]]};
   }
   return{i:Math.floor(fx),j:Math.floor(fy),li:-1,d:[0,0,0,0]};
 }
@@ -861,9 +868,10 @@ function buildStack(){
   stg.style.left=(side?(cw-300)/2+20:cw/2)+'px';stg.style.transform=`rotateX(${rx}deg) rotateZ(${rz}deg)`;stg.innerHTML='';
   lay.list.forEach((L,i)=>{const p=el('div','lyplane'+(i===lay.sel?' sel':'')+(shows(i)?'':' dim'));
     p.style.cssText=`width:${pw}px;height:${ph}px;left:${-pw/2}px;top:${-ph/2}px;transform:translateZ(${(i-(lay.list.length-1)/2)*gap}px)`+(shows(i)?`;opacity:${L.opacity}`:'');
-    const c=document.createElement('canvas'),k=Math.min(1,1200/Math.max(W,H));c.width=Math.round(W*k);c.height=Math.round(H*k);
-    const g=c.getContext('2d');g.imageSmoothingEnabled=k<1;g.drawImage(L.img,L.x*k,L.y*k,L.width*k,L.height*k);
-    p.append(c,el('div','lytag',L.name));p.dataset.i=i;stg.appendChild(p)});
+    // the layer's own image, placed on the canvas by CSS: no extra canvas memory
+    const im=document.createElement('img');im.src=L.file;im.alt='';im.draggable=false;
+    im.style.cssText=`left:${L.x/W*100}%;top:${L.y/H*100}%;width:${L.width/W*100}%;height:${L.height/H*100}%`;
+    const clip=el('div','lyclip');clip.append(im);p.append(clip,el('div','lytag',L.name));p.dataset.i=i;stg.appendChild(p)});   // the clip keeps extra edge art inside the plane
 }
 function turn(){$('lyst').style.transform=`rotateX(${rx}deg) rotateZ(${rz}deg)`}
 function setExplode(v){
