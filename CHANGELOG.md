@@ -8,6 +8,9 @@ Versions follow [semantic versioning](https://semver.org): **MAJOR.MINOR.PATCH**
 
 The current version is in `VERSION` and shows at the bottom of the viewer's ⚙ settings panel.
 
+## 1.7.3 (2026-12-16)
+- Layers: the panel now sits on the left, so it no longer overlaps the ⚙ settings panel on the right, and both can be open at once. While it's open, the pixel info card moves beside it, and the exploded view centers in the space to its right. On phones it stays a sheet along the bottom.
+
 ## 1.7.2 (2026-12-16)
 - Layers: fixed layered pieces not showing on iPad. Each layer used to be copied into its own full-size canvas for the pixel inspector, and the exploded view built ten more, which went past iPad Safari's limit on canvas memory (a ten-layer 1300×1750 piece used about 180 MB). Layers now use only their images: the inspector reads single pixels on demand, and the exploded view shows the layer images directly. Canvas memory for layers is now about 2 MB.
 - Layers: if a layer image fails to load, it's skipped instead of blocking the piece, and if none load, the flattened image shows with a message.
