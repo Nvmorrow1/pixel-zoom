@@ -179,8 +179,10 @@ main.wrap{padding-top:8px}
 .lyfx{display:flex;gap:6px;margin-top:8px;padding-top:8px;border-top:1px solid #ffffff1a}.lyfx button,.lypar button{flex:1;border:1px solid #ffffff24;background:transparent;border-radius:9px;padding:8px;min-height:38px}
 .lypar{padding-top:8px}.lypar label{display:flex;align-items:center;gap:8px;margin-bottom:6px}.lypar input{flex:1;accent-color:var(--acc)}.lypar div{display:flex;gap:6px}
 .lyhint{margin:6px 2px 0;color:#a4a1ae;font-size:12px}
-.lyx3{position:absolute;inset:0;background:var(--stage);perspective:1600px;overflow:hidden;touch-action:none;cursor:grab;z-index:1}
-.lyst{position:absolute;top:48%;transform-style:preserve-3d}
+.lyx3{position:absolute;inset:0;background:var(--stage);perspective:1600px;overflow:hidden;touch-action:none;cursor:grab}
+/* (no z-index: the top bar, toolbar and panels come later in the page, so they stay on top) */
+.viewer.ly-x .mm{visibility:hidden}
+.lyst{position:absolute;transform-style:preserve-3d}
 .lyplane{position:absolute;background:#ffffff08;outline:1px solid #ffffff2e;transition:opacity .2s}
 .lyplane{overflow:visible}.lyplane img{position:absolute;image-rendering:pixelated;pointer-events:none;-webkit-user-select:none;user-select:none}.lyplane .lyclip{position:absolute;inset:0;overflow:hidden}
 .lyplane.sel{outline:2px solid var(--acc)}.lyplane.dim{opacity:.16}
@@ -208,7 +210,7 @@ main.wrap{padding-top:8px}
     <canvas id="cv"></canvas>
     <canvas id="snd-fx" class="snd-fx"></canvas>
   </div>
-  <div class="lyx3" id="lyx3" hidden><div class="lyst" id="lyst"></div><div class="lyxbar">Exploded <label>Gap <input type="range" id="lygap" min="10" max="160" value="70"></label><span>drag to turn · tap a layer</span></div></div>
+  <div class="lyx3" id="lyx3" hidden><div class="lyst" id="lyst"></div><div class="lyxbar">Exploded <label>Gap <input type="range" id="lygap" min="10" max="160" value="70"></label><span>drag to turn · pinch to zoom · tap a layer</span></div></div>
   <div class="snd-hears" id="snd-hears" aria-live="polite" hidden></div>
   <div class="status" id="status"></div>
   <div class="topbar">
@@ -478,8 +480,10 @@ function draw(){
 }
 
 function ui(){
-  zl.textContent=s>=1?(s<10?(Math.round(s*10)/10):Math.round(s))+'×':Math.round(s*100)+'%';
-  sl.value=Math.round(1000*Math.log(s/minS)/Math.log(maxS/minS));
+  if($('lyx3').hidden){   // (while exploded, the stack shows its own zoom here)
+    zl.textContent=s>=1?(s<10?(Math.round(s*10)/10):Math.round(s))+'×':Math.round(s*100)+'%';
+    sl.value=Math.round(1000*Math.log(s/minS)/Math.log(maxS/minS));
+  }
   if(!mbase)return;
   mctx.setTransform(1,0,0,1,0,0);mctx.clearRect(0,0,mm.width,mm.height);mctx.drawImage(mbase,0,0);
   const k=mm.width/W,rx=-x/s*k,ry=-y/s*k,rw=cw/s*k,rh=ch/s*k;
@@ -710,8 +714,11 @@ mm.addEventListener('pointerdown',e=>{cancelAnimationFrame(anim);stopGlide();mm.
 mm.addEventListener('pointermove',e=>{if(mm.hasPointerCapture(e.pointerId))mmGo(e)});
 
 /* toolbar + keys */
-$('in').onclick=()=>zoomBy(2);$('out').onclick=()=>zoomBy(.5);$('fit').onclick=()=>fit(true);$('one').onclick=actual;
-sl.oninput=()=>{if(!src)return;cancelAnimationFrame(anim);zoomAt(cw/2,ch/2,minS*(maxS/minS)**(sl.value/1000))};
+// while the layers are exploded, the zoom controls zoom the stack instead of the art
+const stackOpen=()=>!$('lyx3').hidden;
+const zIn=()=>stackOpen()?zoomStack(2):zoomBy(2),zOut=()=>stackOpen()?zoomStack(.5):zoomBy(.5),zFit=()=>stackOpen()?fitStack():fit(true),zOne=()=>stackOpen()?fitStack():actual();
+$('in').onclick=zIn;$('out').onclick=zOut;$('fit').onclick=zFit;$('one').onclick=zOne;
+sl.oninput=()=>{if(stackOpen()){const B=stackBase();zoomStack(XZMIN*(XZMAX/XZMIN)**(sl.value/1000)/xz,B.x+xpx,B.y+xpy);return}if(!src)return;cancelAnimationFrame(anim);zoomAt(cw/2,ch/2,minS*(maxS/minS)**(sl.value/1000))};
 function setGrid(v){grid=settings.grid=v;$('s-grid').checked=v;saveSettings();req()}
 
 function syncSettings(){
@@ -748,7 +755,7 @@ addEventListener('keydown',e=>{
   if(!viewer.classList.contains('open')||e.target.tagName==='INPUT')return;
   const k=e.key,step=60;let h=true;
   if(k==='Escape'){if(!lx3.hidden)setExplode(false);else if(!lyEl.hidden)toggleLyPanel(false);else if(!setsEl.hidden)closeSettings();else if(pinned)unpin();else $('back').click()}
-  else if(k==='+'||k==='=')zoomBy(2);else if(k==='-'||k==='_')zoomBy(.5);else if(k==='0')fit(true);else if(k==='1')actual();
+  else if(k==='+'||k==='=')zIn();else if(k==='-'||k==='_')zOut();else if(k==='0')zFit();else if(k==='1')zOne();
   else if(k==='g'||k==='G')setGrid(!grid);
   else if(k==='['||k==='PageUp')go(-1);else if(k===']'||k==='PageDown')go(1);
   else if(k.startsWith('Arrow')){stopGlide();x+=k==='ArrowLeft'?step:k==='ArrowRight'?-step:0;y+=k==='ArrowUp'?step:k==='ArrowDown'?-step:0;clampPan();req()}
@@ -786,7 +793,7 @@ function loadLayers(a,tok){
     im.onerror=()=>{if(tok!==loadToken)return;failed++;L.opacity=0;done()};   // a missing layer is skipped, not fatal
     im.src=L.file});
 }
-function resetLayers(){lay=null;setExplode(false);lyEl.hidden=true;viewer.classList.remove('ly-open');lyBtn.setAttribute('aria-pressed','false');syncLyBtn()}
+function resetLayers(){lay=null;setExplode(false);xz=1;xpx=xpy=0;lyEl.hidden=true;viewer.classList.remove('ly-open');lyBtn.setAttribute('aria-pressed','false');syncLyBtn()}
 function syncLyBtn(){$('ly-btn').hidden=!layered()}   // (called by syncSettings before this block runs)
 
 /* parallax offset of layer i, in art pixels, snapped to whole device pixels */
@@ -862,37 +869,73 @@ $('lyclose').onclick=()=>toggleLyPanel(false);
 for(const b of $('lyseg').children)b.onclick=()=>{lay.mode=b.dataset.m;lyRefresh()};
 $('lyup').onclick=()=>lySelect(lay.sel+1);$('lydown').onclick=()=>lySelect(lay.sel-1);
 
-/* exploded view: the layers spread apart in a tilted stack */
-let rx=58,rz=-32,xdrag=null,xglide=0;
+/* exploded view: the layers spread apart in a tilted stack.
+   One finger turns it (a flick keeps it turning); pinch, the wheel, double-tap or the zoom
+   controls zoom it; two fingers move it. Zoom enlarges the planes themselves rather than a
+   picture of them, so pixels stay crisp. */
+let rx=58,rz=-32,xglide=0,xz=1,xpx=0,xpy=0;   // turn, zoom and pan of the stack
+const XZMIN=.3,XZMAX=8,exploded=()=>!lx3.hidden;
+function stackBase(){const side=!lyEl.hidden&&cw>=620;return{x:side?300+(cw-300)/2:cw/2,y:ch*.48,pw:Math.min((side?cw-300:cw)*.55,ch*.5*W/H)}}
 function buildStack(){
-  const stg=$('lyst');if(!lay||!lay.ready)return;
-  const side=!lyEl.hidden&&cw>=620,pw=Math.min((side?cw-300:cw)*.55,ch*.5*W/H),ph=pw*H/W,gap=+$('lygap').value*Math.min(1,pw/520);
-  // centered in the space right of the panel
-  stg.style.left=(side?300+(cw-300)/2:cw/2)+'px';stg.style.transform=`rotateX(${rx}deg) rotateZ(${rz}deg)`;stg.innerHTML='';
+  const stg=$('lyst');if(!lay||!lay.ready)return;stg.innerHTML='';
   lay.list.forEach((L,i)=>{const p=el('div','lyplane'+(i===lay.sel?' sel':'')+(shows(i)?'':' dim'));
-    p.style.cssText=`width:${pw}px;height:${ph}px;left:${-pw/2}px;top:${-ph/2}px;transform:translateZ(${(i-(lay.list.length-1)/2)*gap}px)`+(shows(i)?`;opacity:${L.opacity}`:'');
+    if(shows(i))p.style.opacity=L.opacity;
     // the layer's own image, placed on the canvas by CSS: no extra canvas memory
     const im=document.createElement('img');im.src=L.file;im.alt='';im.draggable=false;
     im.style.cssText=`left:${L.x/W*100}%;top:${L.y/H*100}%;width:${L.width/W*100}%;height:${L.height/H*100}%`;
-    const clip=el('div','lyclip');clip.append(im);p.append(clip,el('div','lytag',L.name));p.dataset.i=i;stg.appendChild(p)});   // the clip keeps extra edge art inside the plane
+    const clip=el('div','lyclip');clip.append(im);   // the clip keeps extra edge art inside the plane
+    p.append(clip,el('div','lytag',L.name));p.dataset.i=i;stg.appendChild(p)});
+  layoutStack();
+}
+function layoutStack(){   // sizes and places the planes for the current zoom and pan; cheap enough for every pinch frame
+  const stg=$('lyst');if(!lay)return;const B=stackBase(),pw=B.pw*xz,ph=pw*H/W,gap=+$('lygap').value*Math.min(1,B.pw/520)*xz,n=stg.children.length;
+  stg.style.left=B.x+xpx+'px';stg.style.top=B.y+xpy+'px';stg.style.transform=`rotateX(${rx}deg) rotateZ(${rz}deg)`;
+  [...stg.children].forEach((p,i)=>{p.style.width=pw+'px';p.style.height=ph+'px';p.style.left=-pw/2+'px';p.style.top=-ph/2+'px';p.style.transform=`translateZ(${(i-(n-1)/2)*gap}px)`});
+  zl.textContent=(xz<10?Math.round(xz*10)/10:Math.round(xz))+'×';sl.value=Math.round(1000*Math.log(xz/XZMIN)/Math.log(XZMAX/XZMIN));
 }
 function turn(){$('lyst').style.transform=`rotateX(${rx}deg) rotateZ(${rz}deg)`}
-function setExplode(v){
-  if(v&&(!lay||!lay.ready))return;lx3.hidden=!v;$('lyx').setAttribute('aria-pressed',!!v);
-  cancelAnimationFrame(xglide);if(v){unpin();buildStack()}
+/* zoom the stack by k about a point in the viewer: the point under it stays put */
+function zoomStack(k,mx=cw/2,my=ch/2){
+  const B=stackBase(),nz=Math.max(XZMIN,Math.min(XZMAX,xz*k));k=nz/xz;
+  const cx=B.x+xpx,cy=B.y+xpy;xpx=mx+(cx-mx)*k-B.x;xpy=my+(cy-my)*k-B.y;xz=nz;layoutStack();
 }
-lx3.addEventListener('pointerdown',e=>{cancelAnimationFrame(xglide);lx3.setPointerCapture(e.pointerId);xdrag={x:e.clientX,y:e.clientY,rx,rz,moved:false,t:e.target,samples:[[performance.now(),rz,rx]]}});
-lx3.addEventListener('pointermove',e=>{if(!xdrag)return;const dx=e.clientX-xdrag.x,dy=e.clientY-xdrag.y;if(Math.hypot(dx,dy)>5)xdrag.moved=true;if(!xdrag.moved)return;
+function fitStack(){xz=1;xpx=xpy=0;layoutStack()}
+function setExplode(v){
+  if(v&&(!lay||!lay.ready))return;lx3.hidden=!v;viewer.classList.toggle('ly-x',!!v);$('lyx').setAttribute('aria-pressed',!!v);
+  cancelAnimationFrame(xglide);if(v){unpin();buildStack()}else req();   // closing hands the zoom controls back to the art
+}
+const LP=e=>{const r=lx3.getBoundingClientRect();return{x:e.clientX-r.left,y:e.clientY-r.top}};
+const xpts=new Map();let xdrag=null,xpinch=null,lastXT=null;
+lx3.addEventListener('pointerdown',e=>{cancelAnimationFrame(xglide);lx3.setPointerCapture(e.pointerId);const q=LP(e);xpts.set(e.pointerId,q);
+  if(xpts.size===2){const[a,b]=[...xpts.values()];xpinch={d:Math.hypot(a.x-b.x,a.y-b.y),mx:(a.x+b.x)/2,my:(a.y+b.y)/2};xdrag=null}
+  else if(xpts.size===1)xdrag={x:q.x,y:q.y,rx,rz,moved:false,t:e.target,samples:[[performance.now(),rz,rx]]}});
+lx3.addEventListener('pointermove',e=>{if(!xpts.has(e.pointerId))return;const q=LP(e);xpts.set(e.pointerId,q);
+  if(xpts.size>=2&&xpinch){const[a,b]=[...xpts.values()],d=Math.hypot(a.x-b.x,a.y-b.y),mx=(a.x+b.x)/2,my=(a.y+b.y)/2;
+    xpx+=mx-xpinch.mx;xpy+=my-xpinch.my;zoomStack(d/xpinch.d,mx,my);xpinch={d,mx,my};return}
+  if(!xdrag)return;const dx=q.x-xdrag.x,dy=q.y-xdrag.y;if(Math.hypot(dx,dy)>5)xdrag.moved=true;if(!xdrag.moved)return;
   rz=xdrag.rz-dx*.3;rx=Math.max(0,Math.min(80,xdrag.rx-dy*.25));turn();const n=performance.now();xdrag.samples.push([n,rz,rx]);while(xdrag.samples.length>2&&n-xdrag.samples[0][0]>100)xdrag.samples.shift()});
-lx3.addEventListener('pointerup',e=>{
-  if(!xdrag)return;const d=xdrag;xdrag=null;
-  if(!d.moved){const p=document.elementFromPoint(e.clientX,e.clientY),pl=p&&p.closest('.lyplane');if(pl)lySelect(+pl.dataset.i);return}
+function xup(e){
+  if(!xpts.has(e.pointerId))return;xpts.delete(e.pointerId);
+  if(xpinch){if(xpts.size<2)xpinch=null;   // after a pinch, the finger left behind turns from where it is, without a jump
+    if(xpts.size===1){const[q]=[...xpts.values()];xdrag={x:q.x,y:q.y,rx,rz,moved:true,t:null,samples:[[performance.now(),rz,rx]]}}return}
+  if(xpts.size||!xdrag)return;const d=xdrag;xdrag=null;
+  if(!d.moved&&d.t){   // a tap selects a layer; a double tap zooms in (shift: out)
+    const q=LP(e),n=performance.now();
+    if(lastXT&&n-lastXT.t<320&&Math.hypot(q.x-lastXT.x,q.y-lastXT.y)<30){lastXT=null;zoomStack(e.shiftKey?1/1.6:1.6,q.x,q.y);return}
+    lastXT={t:n,x:q.x,y:q.y};const p=document.elementFromPoint(e.clientX,e.clientY),pl=p&&p.closest('.lyplane');if(pl)lySelect(+pl.dataset.i);return}
+  if(!d.moved)return;
   // a flick keeps the stack turning, easing to a stop
   const a=d.samples[0],b=d.samples[d.samples.length-1],dt=b[0]-a[0];if(!settings.momentum||reduce||dt<8||performance.now()-b[0]>60)return;
   let vz=(b[1]-a[1])/dt,vx=(b[2]-a[2])/dt,prev=performance.now();
   const step=t=>{const k=Math.min(40,t-prev);prev=t;rz+=vz*k;rx=Math.max(0,Math.min(80,rx+vx*k));turn();const f=Math.exp(-k/325);vz*=f;vx*=f;if(Math.hypot(vz,vx)>.003)xglide=requestAnimationFrame(step)};
-  xglide=requestAnimationFrame(step)});
-$('lygap').oninput=buildStack;
+  xglide=requestAnimationFrame(step);
+}
+lx3.addEventListener('pointerup',xup);lx3.addEventListener('pointercancel',xup);
+// wheel or trackpad: pinch and a plain wheel zoom; two-finger scrolling moves the stack
+lx3.addEventListener('wheel',e=>{e.preventDefault();const q=LP(e);
+  if(e.ctrlKey||!e.deltaX)zoomStack(Math.exp(-e.deltaY*(e.ctrlKey?.01:.0018)),q.x,q.y);else{xpx-=e.deltaX;xpy-=e.deltaY;layoutStack()}},{passive:false});
+addEventListener('resize',()=>{if(exploded())layoutStack()});
+$('lygap').oninput=layoutStack;
 $('lyx').onclick=()=>setExplode(lx3.hidden);
 
 /* parallax */
