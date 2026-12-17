@@ -160,7 +160,7 @@ main.wrap{padding-top:8px}
 
 /* experimental: layers */
 .bar button.ly-btn{font-size:19px}
-.lyr{position:absolute;right:10px;top:64px;width:min(290px,calc(100% - 20px));max-height:calc(100% - 64px - 210px);overflow:auto;background:rgba(16,14,22,.95);border:1px solid #ffffff24;border-radius:14px;padding:8px;color:#ecebf2;box-shadow:0 12px 32px #0007;font-size:13px;z-index:3}
+.lyr{position:absolute;left:10px;top:64px;width:min(290px,calc(100% - 20px));max-height:calc(100% - 64px - 84px);overflow:auto;background:rgba(16,14,22,.95);border:1px solid #ffffff24;border-radius:14px;padding:8px;color:#ecebf2;box-shadow:0 12px 32px #0007;font-size:13px;z-index:3}
 .lyr[hidden],.lyx3[hidden]{display:none}
 .lyh{display:flex;align-items:center;gap:8px;padding:2px 2px 8px}.lyh b{font-size:14px}.lyh span{color:#a4a1ae;flex:1}
 .lyh .ix{width:32px;height:32px;border:0;border-radius:8px;background:transparent;color:inherit;font-size:18px;cursor:pointer}
@@ -188,7 +188,9 @@ main.wrap{padding-top:8px}
 .lyplane.sel .lytag{border-color:var(--acc);color:#ffb3ad}
 .lyxbar{position:absolute;left:50%;top:64px;transform:translateX(-50%);background:rgba(16,14,22,.92);border:1px solid #ffffff1f;border-radius:10px;padding:6px 12px;font-size:13px;display:flex;gap:8px;align-items:center;white-space:nowrap}
 .lyxbar input{accent-color:var(--acc);width:110px}.lyxbar span{color:#a4a1ae}
-@media(max-width:620px){.lyr{top:auto;left:10px;width:auto;bottom:calc(max(12px,env(safe-area-inset-bottom)) + 64px);max-height:46%}.lyxbar span{display:none}}
+/* while the panel is open on the left, the pixel info card and the exploded view's bar move beside it */
+.viewer.ly-open .insp{left:310px}.viewer.ly-open .lyxbar{left:calc(50% + 150px)}
+@media(max-width:620px){.viewer.ly-open .insp{left:10px}.viewer.ly-open .lyxbar{left:50%}.lyr{top:auto;right:10px;width:auto;bottom:calc(max(12px,env(safe-area-inset-bottom)) + 64px);max-height:46%}.lyxbar span{display:none}}
 </style></head><body>
 
 <header class="hero"><div class="wrap">
@@ -784,7 +786,7 @@ function loadLayers(a,tok){
     im.onerror=()=>{if(tok!==loadToken)return;failed++;L.opacity=0;done()};   // a missing layer is skipped, not fatal
     im.src=L.file});
 }
-function resetLayers(){lay=null;setExplode(false);lyEl.hidden=true;lyBtn.setAttribute('aria-pressed','false');syncLyBtn()}
+function resetLayers(){lay=null;setExplode(false);lyEl.hidden=true;viewer.classList.remove('ly-open');lyBtn.setAttribute('aria-pressed','false');syncLyBtn()}
 function syncLyBtn(){$('ly-btn').hidden=!layered()}   // (called by syncSettings before this block runs)
 
 /* parallax offset of layer i, in art pixels, snapped to whole device pixels */
@@ -854,7 +856,7 @@ function lyRefresh(){
   req();if(!lx3.hidden)buildStack();
 }
 function lySelect(i,scroll){if(!lay)return;lay.sel=Math.max(0,Math.min(lay.list.length-1,i));lyRefresh();if(scroll!==false){const r=$('lyrows').querySelector(`[data-i="${lay.sel}"]`);r&&r.scrollIntoView({block:'nearest'})}}
-function toggleLyPanel(v){if(!lay)return;lyEl.hidden=v===undefined?!lyEl.hidden:!v;lyBtn.setAttribute('aria-pressed',!lyEl.hidden);if(!lyEl.hidden)closeSettings()}
+function toggleLyPanel(v){if(!lay)return;lyEl.hidden=v===undefined?!lyEl.hidden:!v;lyBtn.setAttribute('aria-pressed',!lyEl.hidden);viewer.classList.toggle('ly-open',!lyEl.hidden);if(!lx3.hidden)buildStack()}
 lyBtn.onclick=e=>{e.stopPropagation();toggleLyPanel()};
 $('lyclose').onclick=()=>toggleLyPanel(false);
 for(const b of $('lyseg').children)b.onclick=()=>{lay.mode=b.dataset.m;lyRefresh()};
@@ -865,7 +867,8 @@ let rx=58,rz=-32,xdrag=null,xglide=0;
 function buildStack(){
   const stg=$('lyst');if(!lay||!lay.ready)return;
   const side=!lyEl.hidden&&cw>=620,pw=Math.min((side?cw-300:cw)*.55,ch*.5*W/H),ph=pw*H/W,gap=+$('lygap').value*Math.min(1,pw/520);
-  stg.style.left=(side?(cw-300)/2+20:cw/2)+'px';stg.style.transform=`rotateX(${rx}deg) rotateZ(${rz}deg)`;stg.innerHTML='';
+  // centered in the space right of the panel
+  stg.style.left=(side?300+(cw-300)/2:cw/2)+'px';stg.style.transform=`rotateX(${rx}deg) rotateZ(${rz}deg)`;stg.innerHTML='';
   lay.list.forEach((L,i)=>{const p=el('div','lyplane'+(i===lay.sel?' sel':'')+(shows(i)?'':' dim'));
     p.style.cssText=`width:${pw}px;height:${ph}px;left:${-pw/2}px;top:${-ph/2}px;transform:translateZ(${(i-(lay.list.length-1)/2)*gap}px)`+(shows(i)?`;opacity:${L.opacity}`:'');
     // the layer's own image, placed on the canvas by CSS: no extra canvas memory
